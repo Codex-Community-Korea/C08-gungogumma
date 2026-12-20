@@ -3,7 +3,7 @@ using static UnityEngine.PrimitiveType;
 namespace RuneSmash {
 public partial class Diorama {
     void TowerSquare(){
-        Decor("Meadow",Cube,Vector3.down*.22f,new Vector3(Field,.44f,Field),"8DB44F",true);
+        towerGround=Decor("Meadow",Cube,Vector3.down*.22f,new Vector3(Field,.44f,Field),"8DB44F",true).GetComponent<Collider>();
         Prop("Court border",0,.015f,0,22,.026f,22,"BE8248",Cylinder);
         Prop("Flagstones",0,.048f,0,21.4f,.022f,21.4f,"EBC083",Cylinder);
         for(int ring=0;ring<3;ring++){

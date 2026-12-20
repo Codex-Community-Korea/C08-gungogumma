@@ -68,7 +68,9 @@ public partial class Diorama {
         yield return new WaitForSeconds(Balance.Freeze);
         PushHalf(lower,-normal,wall,tower);
         PushHalf(upper,normal,wall,tower);
-        yield return new WaitForSeconds(.5f);
+    }
+    IEnumerator EndCutGlow(Block lower,Block upper){
+        yield return new WaitForSeconds(Balance.Freeze+.5f);
         foreach(var part in new[]{lower,upper})if(part){
             var r=part.GetComponent<Renderer>();
             r.sharedMaterials=new[]{r.sharedMaterial,r.sharedMaterial};
@@ -98,6 +100,7 @@ public partial class Diorama {
         var plane=new Plane(Vector3.Cross(a.direction,z.direction).normalized,cam.transform.position);
         if(plane.normal.y<0)plane.Flip();
         var hits=new Dictionary<int,int>();
+        var towerCuts=new List<(Block upper,Block lower,int course)>();
         var disturbed=new HashSet<int>();
         int splits=0;
         foreach(var b in touched){
@@ -105,6 +108,7 @@ public partial class Diorama {
             Mesh hi=Section.Clip(mf,plane),lo=Section.Clip(mf,plane.flipped);
             if(!hi||!lo){if(hi)Destroy(hi);if(lo)Destroy(lo);continue;}
             var lower=Piece(b,lo);var upper=Piece(b,hi);lower.support=b.support;
+            StartCoroutine(EndCutGlow(lower,upper));
             SplitAnchor(b,lower,upper,plane);
             if(b.wall>=0){Unseat(b);disturbed.Add(b.wall);}
             bool tower=spire.Remove(b,out int course);
@@ -120,9 +124,11 @@ public partial class Diorama {
             }
             b.gameObject.SetActive(false);Destroy(b.gameObject);blocks.Remove(b);
             splits++;sliced.Add(b);
-            StartCoroutine(Release(upper,lower,b.wall,plane.normal,tower));
+            if(tower) towerCuts.Add((upper,lower,course));
+            else StartCoroutine(Release(upper,lower,b.wall,plane.normal,false));
         }
-        CheckWizardCut(hits,plane);
+        if(towerCuts.Count>0 && !CheckWizardCut(hits,plane,towerCuts))
+            foreach(var cut in towerCuts)StartCoroutine(Release(cut.upper,cut.lower,-1,plane.normal,true));
         if(splits>0){TraceWaves(trace,sliced);Sound(cutSound,.84f);StartCoroutine(Thump(disturbed));}
     }
     IEnumerator Thump(HashSet<int> walls){

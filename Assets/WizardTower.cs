@@ -87,62 +87,105 @@ public partial class Diorama {
     }
 
     // Track damage across short strokes. The upper part stays together while it tips.
-    void CheckWizardCut(Dictionary<int,int> hits,Plane plane){
-        if(toppling || hits.Count==0)return;
-        int first=Courses+1;
+    Collider towerGround;
+    internal bool towerLanded;
+    internal int releasedBands;
+    bool CheckWizardCut(Dictionary<int,int> hits,Plane plane,List<(Block upper,Block lower,int course)> cuts){
+        if(toppling)return false;
+        bool severed=false;
         foreach(var pair in hits){
-            // A vertical scratch in several different courses leaves the rings supported.
-            if(pair.Key<Courses && (missing[pair.Key]+=pair.Value)>=2)first=Mathf.Min(first,pair.Key);
-            if(pair.Key==Courses && pair.Value>=2)first=Mathf.Min(first,Courses);
+            if(pair.Key<Courses)severed|=(missing[pair.Key]+=pair.Value)>=2;
+            else severed|=pair.Value>=2;
         }
-        if(first>Courses){
-            notice="탑의 몸통을 가로질러 더 길게 그으세요";expires=Time.time+1.6f;return;
+        if(!severed){
+            notice="탑의 몸통을 가로질러 더 길게 그으세요";expires=Time.time+1.6f;return false;
         }
         toppling=true;
-        StartCoroutine(Topple(first,plane));
-    }
-    IEnumerator Topple(int row,Plane plane){
-        var loose=new List<Block>();
         var crown=new List<Block>();
+        bool tipSide=plane.GetSide(goal);
         foreach(var pair in spire){
             var b=pair.Key;
-            if(!b || !b.gameObject.activeSelf || pair.Value<row || b.falling)continue;
-            b.suspended=true;
-            if(pair.Value==row && row<Courses)loose.Add(b);
-            else crown.Add(b);
+            if(!b || !b.gameObject.activeSelf || b.falling || pair.Value<0)continue;
+            if((pair.Value==Courses && !hits.ContainsKey(Courses)) || b==deck ||
+               plane.GetSide(b.transform.position)==tipSide)crown.Add(b);
         }
+        // The two cut faces remain bound to their respective halves of the tower.
+        foreach(var cut in cuts){
+            spire.Add(cut.upper,cut.course);spire.Add(cut.lower,cut.course);
+            crown.Add(tipSide?cut.upper:cut.lower);
+        }
+        StartCoroutine(Topple(crown,tipSide?plane.normal:-plane.normal));
+        return true;
+    }
+    IEnumerator Topple(List<Block> crown,Vector3 outwardNormal){
+        foreach(var part in crown)part.suspended=true;
         yield return new WaitForSeconds(Balance.Freeze);
-        foreach(var stone in loose){
-            stone.suspended=false;
-            var outward=plane.normal*(plane.GetSide(stone.transform.position)?1:-1);
-            stone.Fall(outward*Balance.SplitSpeed*stone.mass,stone.transform.position);
-        }
-        if(crown.Count==0)yield break;
         var pivot=new GameObject("Falling tower").transform;
-        pivot.position=Vector3.up*(Plinth+Mathf.Min(row+1,Courses)*CourseHeight);
-        foreach(var part in crown)part.transform.SetParent(pivot,true);
+        pivot.SetParent(transform);
         var jewel=core.GetComponent<Collider>();
-        foreach(var part in crown)Physics.IgnoreCollision(jewel,part.GetComponent<Collider>(),true);
+        // The angular impulse sweeps the severed foot backwards. Don't let it
+        // interlock with the stationary stones on the other side of the seam.
+        var stump=new List<Collider>();
+        foreach(var stone in spire.Keys)
+            if(stone && !stone.suspended && !stone.falling)stump.Add(stone.GetComponent<Collider>());
+        foreach(var part in crown){
+            part.transform.SetParent(pivot,true);
+            var col=part.GetComponent<Collider>();
+            Physics.IgnoreCollision(jewel,col,true);
+            foreach(var fixedStone in stump)Physics.IgnoreCollision(col,fixedStone,true);
+        }
         var body=pivot.gameObject.AddComponent<Rigidbody>();
-        body.mass=38;
+        body.mass=TowerImpact.Mass;
         body.maxAngularVelocity=4;
         body.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;
-        // The intact crown tips toward the side of the cut containing its socket.
-        Vector3 outwardNormal=plane.GetSide(goal)?plane.normal:-plane.normal;
-        Vector3 axis=Vector3.Cross(Vector3.up,outwardNormal).normalized;
-        body.angularVelocity=axis*1.34f;
+        var impact=pivot.gameObject.AddComponent<TowerImpact>();
+        impact.ground=towerGround;
+        body.angularVelocity=Vector3.Cross(Vector3.up,outwardNormal).normalized*1.34f;
         body.linearVelocity=outwardNormal*Balance.SplitSpeed;
-        float start=Time.time;
-        while(pivot.up.y>.27f && Time.time-start<2.4f)
-            yield return new WaitForFixedUpdate();
+        var tick=new WaitForFixedUpdate();
+        while(!impact.landed){
+            yield return tick;
+            // A house can be crushed on the way down, but cannot break the tower in midair.
+            foreach(var b in impact.obstacles)
+                if(b && !spire.ContainsKey(b))DropStructure(b,body.linearVelocity*.24f,.04f);
+            impact.obstacles.Clear();
+        }
+        towerLanded=true;
+        Sound(impactSound,.93f);
+        Burst(impact.point+Vector3.up*.2f,"E9B67E",14);
+        // Propagate from the actual point of contact. Keep the rest of the spire
+        // on its moving rigidbody until the shock reaches each successive band.
+        var bands=new SortedDictionary<int,List<Block>>();
         foreach(var part in crown){
-            if(jewel && jewel.enabled && jewel.gameObject.activeSelf)Physics.IgnoreCollision(jewel,part.GetComponent<Collider>(),false);
-            var v=body.GetPointVelocity(part.transform.position);
-            part.transform.SetParent(transform,true);
-            part.suspended=false;
-            part.Fall(v*part.mass,part.transform.position);
-            part.body.angularVelocity=body.angularVelocity;
-            if(part.mass>1.55f || part==deck)collapsing.Add(part);
+            var bounds=part.GetComponent<Collider>().bounds;
+            int band=Mathf.FloorToInt(Mathf.Sqrt(bounds.SqrDistance(impact.point))/CourseHeight);
+            if(!bands.TryGetValue(band,out var group))bands[band]=group=new List<Block>();
+            group.Add(part);
+        }
+        float kick=Mathf.Clamp(impact.speed*.22f,1.6f,5.5f);
+        foreach(var group in bands.Values){
+            Vector3 spin=body.angularVelocity,velocity=body.linearVelocity,centre=body.worldCenterOfMass;
+            foreach(var part in group){
+                var col=part.GetComponent<Collider>();
+                var at=col.bounds.center;
+                var v=velocity+Vector3.Cross(spin,at-centre);
+                var radial=Vector3.ProjectOnPlane(at-pivot.position,pivot.up).normalized;
+                v+=((at-impact.point).normalized+Vector3.up*.35f+radial*.85f)*kick;
+                part.transform.SetParent(transform,true);
+                part.suspended=false;
+                foreach(var fixedStone in stump)if(fixedStone)Physics.IgnoreCollision(col,fixedStone,false);
+                if(jewel && jewel.enabled && jewel.gameObject.activeSelf)Physics.IgnoreCollision(jewel,col,false);
+                part.Fall(Vector3.zero,at);
+                part.body.linearVelocity=v;
+                part.body.angularVelocity=spin+Vector3.Cross(pivot.up,radial)*kick;
+                if(part.mass>1.55f || part==deck){
+                    part.breakAt=Time.time+.10f;
+                    collapsing.Add(part);
+                }
+                if(part==deck)FollowMount();
+            }
+            releasedBands++;
+            if(releasedBands<bands.Count){yield return tick;yield return tick;}
         }
         Destroy(pivot.gameObject);
     }
