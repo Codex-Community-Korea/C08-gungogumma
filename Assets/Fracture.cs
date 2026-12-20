@@ -70,6 +70,7 @@ public partial class Diorama {
             foreach(var chunk in chunks)Destroy(chunk);
             Knock(b,(drift+Vector3.up)*b.mass,bounds.center);return;
         }
+        if(b==deck && crystal && crystal.TryGetComponent<FixedJoint>(out var fastener))Destroy(fastener);
         shattered++;
         b.falling=true;
         var outside=b.GetComponent<Renderer>().sharedMaterial;

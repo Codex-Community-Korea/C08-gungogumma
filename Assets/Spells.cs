@@ -35,53 +35,39 @@ public partial class Diorama {
             if(other&&!other.falling && other.support==b)
                 Knock(other,force*.49f,other.transform.position);
     }
-    // A flush polygon cannot slide sideways through the interlocking stones around it.
-    // Give it clearance along the visible wall normal and retain the screen-space stroke.
-    IEnumerator FreeStone(Block piece,int wall,Vector3 dir,Vector3 face,int sign,Vector3 eye){
-        var col=piece.GetComponent<Collider>();
-        Vector3 center=col.bounds.center;
-        Vector3 normal=wallNormals[wall],toward=(eye-center).normalized;
-        if(Vector3.Dot(normal,toward)<0)normal=-normal;
-        Vector3 across=Vector3.ProjectOnPlane(face,normal).normalized;
-        if(across.sqrMagnitude<.1f)across=Vector3.up;
-        // Opposite impulses normal to the cut, with a smaller follow-through along the stroke.
-        Vector3 velocity=across*(sign*Balance.SplitSpeed)+dir*Balance.WallSlashSpeed
-            -normal*(sign*Balance.WallExitSpeed);
-        var adjacent=new List<Collider>();
-        foreach(var stone in ramparts[wall]){
-            var b=stone.block;
-            if(!b || !b.gameObject.activeSelf || (b.transform.position-center).sqrMagnitude>12)continue;
-            var other=b.GetComponent<Collider>();
-            Physics.IgnoreCollision(col,other,true);
-            adjacent.Add(other);
-        }
-        piece.Fall(velocity*piece.mass,center);
-        piece.body.angularVelocity=Vector3.Cross(normal,dir)*4.2f;
-        // Only neighbouring stones are exempt. The floor and other structures stay solid.
+    // Both clipped meshes use the signed normal of the exact same world-space plane.
+    // Briefly clear neighbouring masonry so a flush half cannot wedge in its socket.
+    IEnumerator ClearSeam(Collider col,List<Collider> neighbours){
+        foreach(var other in neighbours)if(other && col)Physics.IgnoreCollision(col,other,true);
         yield return new WaitForSeconds(Balance.WallClearTime);
-        if(col)foreach(var other in adjacent)if(other)Physics.IgnoreCollision(col,other,false);
+        if(col)foreach(var other in neighbours)if(other)Physics.IgnoreCollision(col,other,false);
     }
-    IEnumerator Release(Block upper,Block lower, Vector3 dir,int wall,Vector3 face){
-        Vector3 eye=cam.transform.position;
+    void PushHalf(Block half,Vector3 normal,int wall,bool tower){
+        if(!half)return;
+        half.suspended=false;
+        if(half.falling)return;
+        var col=half.GetComponent<Collider>();
+        if(wall>=0 || tower){
+            var neighbours=new List<Collider>();
+            void Add(Block b){
+                if(b && b!=half && b.gameObject.activeSelf && (b.transform.position-col.bounds.center).sqrMagnitude<24)
+                    neighbours.Add(b.GetComponent<Collider>());
+            }
+            if(tower)foreach(var b in spire.Keys)Add(b);
+            else foreach(var stone in ramparts[wall])Add(stone.block);
+            StartCoroutine(ClearSeam(col,neighbours));
+        }
+        // A centre-of-mass impulse gives both halves the same departure speed.
+        var impulse=normal*(Balance.SplitSpeed*half.mass);
+        if(wall>=0 || tower)half.Fall(impulse,col.bounds.center);
+        else Knock(half,impulse,col.bounds.center);
+    }
+    IEnumerator Release(Block upper,Block lower,int wall,Vector3 normal,bool tower){
         upper.suspended=true;
         lower.suspended=true;
         yield return new WaitForSeconds(Balance.Freeze);
-        if(lower)lower.suspended=false;
-        if(wall>=0 && lower){
-            if(!lower.falling)StartCoroutine(FreeStone(lower,wall,dir,face,-1,eye));
-        }
-        if(upper){
-            upper.suspended=false;
-            if(wall>=0 && !upper.falling)StartCoroutine(FreeStone(upper,wall,dir,face,1,eye));
-            else if(!upper.falling){
-                // Give a broad pier enough travel to slide off its own footprint.
-                var massCenter=upper.GetComponent<Collider>().bounds;
-                float span=Vector3.Scale(massCenter.size,dir).magnitude;
-                var kick=dir*(Balance.SlashSpeed+Mathf.Clamp(span-1,0,2)*1.6f)+Vector3.up*1.1f;
-                Knock(upper,kick*upper.mass,upper.GetComponent<Collider>().bounds.center);
-                upper.body.angularVelocity=Vector3.Cross(Vector3.up,dir)*2.5f;
-            }
-        }
+        PushHalf(lower,-normal,wall,tower);
+        PushHalf(upper,normal,wall,tower);
         yield return new WaitForSeconds(.5f);
         foreach(var part in new[]{lower,upper})if(part){
             var r=part.GetComponent<Renderer>();
@@ -111,7 +97,6 @@ public partial class Diorama {
         var a=cam.ScreenPointToRay(from);var z=cam.ScreenPointToRay(to);
         var plane=new Plane(Vector3.Cross(a.direction,z.direction).normalized,cam.transform.position);
         if(plane.normal.y<0)plane.Flip();
-        var kick=(z.direction-a.direction).normalized;
         var hits=new Dictionary<int,int>();
         var disturbed=new HashSet<int>();
         int splits=0;
@@ -122,7 +107,8 @@ public partial class Diorama {
             var lower=Piece(b,lo);var upper=Piece(b,hi);lower.support=b.support;
             SplitAnchor(b,lower,upper,plane);
             if(b.wall>=0){Unseat(b);disturbed.Add(b.wall);}
-            if(spire.Remove(b,out int course)){
+            bool tower=spire.Remove(b,out int course);
+            if(tower){
                 course=Mathf.Max(0,course);
                 hits.TryGetValue(course,out int prior);hits[course]=prior+1;
             }
@@ -134,9 +120,9 @@ public partial class Diorama {
             }
             b.gameObject.SetActive(false);Destroy(b.gameObject);blocks.Remove(b);
             splits++;sliced.Add(b);
-            StartCoroutine(Release(upper,lower,kick,b.wall,plane.normal));
+            StartCoroutine(Release(upper,lower,b.wall,plane.normal,tower));
         }
-        CheckWizardCut(hits,kick);
+        CheckWizardCut(hits,plane);
         if(splits>0){TraceWaves(trace,sliced);Sound(cutSound,.84f);StartCoroutine(Thump(disturbed));}
     }
     IEnumerator Thump(HashSet<int> walls){

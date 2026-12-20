@@ -87,22 +87,21 @@ public partial class Diorama {
     }
 
     // Track damage across short strokes. The upper part stays together while it tips.
-    void CheckWizardCut(Dictionary<int,int> hits,Vector3 stroke){
+    void CheckWizardCut(Dictionary<int,int> hits,Plane plane){
         if(toppling || hits.Count==0)return;
-        int first=Courses+1,hitCount=0;
+        int first=Courses+1;
         foreach(var pair in hits){
-            first=Mathf.Min(first,pair.Key);hitCount+=pair.Value;
-            if(pair.Key<Courses)missing[pair.Key]+=pair.Value;
+            // A vertical scratch in several different courses leaves the rings supported.
+            if(pair.Key<Courses && (missing[pair.Key]+=pair.Value)>=2)first=Mathf.Min(first,pair.Key);
+            if(pair.Key==Courses && pair.Value>=2)first=Mathf.Min(first,Courses);
         }
-        if(first<Courses && hitCount<2 && missing[first]<2){
+        if(first>Courses){
             notice="탑의 몸통을 가로질러 더 길게 그으세요";expires=Time.time+1.6f;return;
         }
         toppling=true;
-        Vector3 direction=Vector3.ProjectOnPlane(stroke,Vector3.up).normalized;
-        if(direction.sqrMagnitude<.1f)direction=cam.transform.right;
-        StartCoroutine(Topple(first,direction));
+        StartCoroutine(Topple(first,plane));
     }
-    IEnumerator Topple(int row,Vector3 direction){
+    IEnumerator Topple(int row,Plane plane){
         var loose=new List<Block>();
         var crown=new List<Block>();
         foreach(var pair in spire){
@@ -115,10 +114,10 @@ public partial class Diorama {
         yield return new WaitForSeconds(Balance.Freeze);
         foreach(var stone in loose){
             stone.suspended=false;
-            var scatter=Vector3.ProjectOnPlane(stone.transform.position,Vector3.up).normalized;
-            stone.Fall((scatter*4.3f+direction*2+Vector3.up)*stone.mass,stone.transform.position);
-            stone.body.angularVelocity=Vector3.Cross(Vector3.up,scatter)*4;
+            var outward=plane.normal*(plane.GetSide(stone.transform.position)?1:-1);
+            stone.Fall(outward*Balance.SplitSpeed*stone.mass,stone.transform.position);
         }
+        if(crown.Count==0)yield break;
         var pivot=new GameObject("Falling tower").transform;
         pivot.position=Vector3.up*(Plinth+Mathf.Min(row+1,Courses)*CourseHeight);
         foreach(var part in crown)part.transform.SetParent(pivot,true);
@@ -128,22 +127,14 @@ public partial class Diorama {
         body.mass=38;
         body.maxAngularVelocity=4;
         body.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;
-        Vector3 axis=Vector3.Cross(Vector3.up,direction);
-        body.angularVelocity=axis*1.28f;
-        body.linearVelocity=direction*Mathf.Clamp(body.worldCenterOfMass.y-pivot.position.y,3,8)+Vector3.up*1.15f;
-        Vector3 socket=pivot.InverseTransformPoint(crystal.position);
+        // The intact crown tips toward the side of the cut containing its socket.
+        Vector3 outwardNormal=plane.GetSide(goal)?plane.normal:-plane.normal;
+        Vector3 axis=Vector3.Cross(Vector3.up,outwardNormal).normalized;
+        body.angularVelocity=axis*1.34f;
+        body.linearVelocity=outwardNormal*Balance.SplitSpeed;
         float start=Time.time;
-        while(Time.time-start<1.8f && pivot.up.y>.27f){
-            if(crystal.isKinematic){
-                crystal.position=pivot.TransformPoint(socket);
-                if(pivot.up.y<.86f || Time.time-start>.75f){
-                    crystal.isKinematic=false;
-                    crystal.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;
-                    crystal.linearVelocity=Vector3.ClampMagnitude(body.GetPointVelocity(crystal.position),10)+Vector3.up*.6f;
-                }
-            }
+        while(pivot.up.y>.27f && Time.time-start<2.4f)
             yield return new WaitForFixedUpdate();
-        }
         foreach(var part in crown){
             if(jewel && jewel.enabled && jewel.gameObject.activeSelf)Physics.IgnoreCollision(jewel,part.GetComponent<Collider>(),false);
             var v=body.GetPointVelocity(part.transform.position);
@@ -151,7 +142,7 @@ public partial class Diorama {
             part.suspended=false;
             part.Fall(v*part.mass,part.transform.position);
             part.body.angularVelocity=body.angularVelocity;
-            if(part.mass>1.55f)collapsing.Add(part);
+            if(part.mass>1.55f || part==deck)collapsing.Add(part);
         }
         Destroy(pivot.gameObject);
     }

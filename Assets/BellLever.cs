@@ -110,7 +110,9 @@ public partial class Diorama {
     }
 
     void FixedUpdate(){
-        if(level!=1 || !playing || !bell || !crystal || won)return;
+        if(!playing || !crystal || won)return;
+        if(level!=1){FollowMount();return;}
+        if(!bell)return;
         if(bell.isKinematic && (!bellCord || bellCord.falling)){
             bell.isKinematic=false;
             bell.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;

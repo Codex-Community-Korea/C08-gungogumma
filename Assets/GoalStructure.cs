@@ -6,6 +6,31 @@ public partial class Diorama {
     Rigidbody crystal;
     public Vector3 testSupport;
     bool bridgeFailed;
+    Vector3 mountOffset;
+    Quaternion mountRotation;
+    void SetMount(){
+        if(!deck)return;
+        var t=deck.transform;
+        mountOffset=Quaternion.Inverse(t.rotation)*(crystal.position-t.position);
+        mountRotation=Quaternion.Inverse(t.rotation)*crystal.rotation;
+    }
+    // While the socket is part of the tower, the gem follows its full pose. When
+    // the socket becomes loose, the two rigidbodies remain fastened until impact.
+    void FollowMount(){
+        if(!crystal || !crystal.isKinematic || !deck || !deck.gameObject.activeSelf || won)return;
+        var t=deck.transform;
+        crystal.position=t.position+t.rotation*mountOffset;
+        crystal.rotation=t.rotation*mountRotation;
+        if(level!=0 || !deck.falling || !deck.body)return;
+        crystal.isKinematic=false;
+        crystal.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;
+        crystal.linearVelocity=deck.body.GetPointVelocity(crystal.position);
+        crystal.angularVelocity=deck.body.angularVelocity;
+        var bond=crystal.gameObject.AddComponent<FixedJoint>();
+        bond.connectedBody=deck.body;
+        bond.enableCollision=false;
+        crystal.solverIterations=12;
+    }
 
     void BuildGoal(){
         int x=stage.target;
@@ -51,7 +76,8 @@ public partial class Diorama {
         core=orb.gameObject.AddComponent<Core>();
         crystal=orb.gameObject.AddComponent<Rigidbody>();
         crystal.mass=2.8f;crystal.isKinematic=true;
-        core.onBreak=()=>{if(level!=1 || tipped)Win();};
+        SetMount();
+        core.onBreak=()=>{if(!crystal.isKinematic && (level!=1 || tipped))Win();};
 
     }
     void Balcony(Block floor,float top,float half){
@@ -81,7 +107,7 @@ public partial class Diorama {
                 StartCoroutine(ReleaseLatch(lower));
             }
         }
-        if(original==deck)deck=plane.GetSide(goal)?upper:lower;
+        if(original==deck){deck=plane.GetSide(goal)?upper:lower;SetMount();}
         var contact=original.transform.position+Vector3.up*3;
         if(original==leftPier)leftPier=plane.GetSide(contact)?upper:lower;
         if(original==rightPier)rightPier=plane.GetSide(contact)?upper:lower;
@@ -103,7 +129,8 @@ public partial class Diorama {
             }
         }
         // No scripted victory. Gravity and contacts take over when the support is lost.
-        if(crystal.isKinematic && (!deck||deck.falling)){
+        FollowMount();
+        if(crystal.isKinematic && (!deck || !deck.gameObject.activeSelf || (level!=0 && deck.falling))){
             crystal.isKinematic=false;
             crystal.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;
             // The bridge and the gate platform tip outwards when their support fails.

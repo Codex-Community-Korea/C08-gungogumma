@@ -6,6 +6,10 @@ using System.IO;
 namespace RuneSmash {
 public partial class Diorama {
     // Standalone wall fixture on the tutorial's empty plaza. Never added to a player scene.
+    internal float SocketError=>deck ? Vector3.Distance(crystal.position,deck.transform.position+deck.transform.rotation*mountOffset) : float.PositiveInfinity;
+    internal void NudgeSocket(float phase){
+        deck.transform.localRotation=Quaternion.Euler(3*Mathf.Sin(phase),0,4*Mathf.Cos(phase));
+    }
     internal void WallFixture(){
         Rampart(-11,.5f,13.85f,4,true);Rampart(11,.5f,13.85f,4,true);
         Rampart(0,9,18.85f,4);Rampart(0,-8,18.85f,5);
@@ -61,6 +65,9 @@ public class Smoke : MonoBehaviour {
     void Require(bool ok,string message){
         Debug.Log("CHECK "+message+" "+ok);
         if(!ok)EditorApplication.Exit(3);
+    }
+    void RequireMount(Diorama d){
+        if(d.SocketError>.01f)Require(false,"socket follows pedestal");
     }
     void Capture(Camera camera,string file){
         if(SystemInfo.graphicsDeviceType==UnityEngine.Rendering.GraphicsDeviceType.Null)return;
@@ -172,6 +179,14 @@ public class Smoke : MonoBehaviour {
         yield return null;yield return null;
         d=FindAnyObjectByType<Diorama>();c=d.cam;
         d.bypassLens=true;Capture(c,"WizardRaw");d.bypassLens=false;Capture(c,"Wizard");
+        for(int tick=0;tick<55;tick++){
+            d.NudgeSocket(tick*.52f);
+            yield return new WaitForFixedUpdate();
+            RequireMount(d);
+        }
+        Require(!d.won && d.core.GetComponent<Rigidbody>().isKinematic,"vibration retains core");
+        d.ResetStage(0);yield return null;yield return null;
+        d=FindAnyObjectByType<Diorama>();c=d.cam;
         var cutaway=new GameObject("Jewel detail").AddComponent<Camera>();
         var cut=d.core.transform.Find("Lozenge cut");
         var stone=cut.GetComponent<MeshFilter>().sharedMesh;
@@ -220,8 +235,19 @@ public class Smoke : MonoBehaviour {
         yield return new WaitForSecondsRealtime(.94f);
         if(!d.won)Capture(c,"Settled1");
         Debug.Log($"CHECK core clear {d.won} at {d.core.transform.position}");
-        bool allCleared=d.won && d.core.transform.position.y<10 && Mathf.Abs(d.core.transform.position.x)>3;
-        Debug.Log("CHECK jewel fell toward stroke "+allCleared);
+        bool allCleared=d.won && d.core.transform.position.y<10 && d.core.transform.position.z>3;
+        Debug.Log("CHECK tower tipped along normal "+allCleared);
+        d.ResetStage(0);yield return null;yield return null;
+        d=FindAnyObjectByType<Diorama>();c=d.cam;
+        // Reproduce the rising diagonal from the screen recording in normalized coordinates.
+        d.Cut(c.ViewportToScreenPoint(new Vector3(.407f,.205f)),c.ViewportToScreenPoint(new Vector3(.651f,.833f)));
+        yield return new WaitForSeconds(.78f);
+        Capture(c,"DiagonalSplit");
+        Debug.Log("CHECK diagonal socket error="+d.SocketError+" position="+d.core.transform.position);
+        Require(!d.won && d.SocketError<.05f,"diagonal keeps mount");
+        yield return new WaitForSeconds(1.1f);
+        Capture(c,"DiagonalFall");
+        Require(!d.won || d.core.transform.position.y<12,"no false tower win");
         for(int index=1;index<3;index++){
             d.ResetStage(index);
             yield return null;
