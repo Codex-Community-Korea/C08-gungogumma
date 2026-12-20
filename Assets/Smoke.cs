@@ -83,7 +83,7 @@ public class Smoke : MonoBehaviour {
         int moving=0,up=0,down=0;
         var across=new Vector2(-drag.y,drag.x);
         float travel=0,along=0;
-        yield return new WaitForSeconds(.44f);
+        yield return new WaitForSeconds(Balance.Freeze+.24f);
         foreach(var item in fragments){
             var center=item.Key.GetComponent<Collider>().bounds.center;
             var shift=center-item.Value;
@@ -171,7 +171,7 @@ public class Smoke : MonoBehaviour {
         d.ResetStage(0);
         yield return null;yield return null;
         d=FindAnyObjectByType<Diorama>();c=d.cam;
-        Capture(c,"Wizard");
+        d.bypassLens=true;Capture(c,"WizardRaw");d.bypassLens=false;Capture(c,"Wizard");
         var cutaway=new GameObject("Jewel detail").AddComponent<Camera>();
         cutaway.transform.rotation=c.transform.rotation;
         cutaway.transform.position=d.core.transform.position-c.transform.forward*5;
@@ -179,9 +179,18 @@ public class Smoke : MonoBehaviour {
         Vector2 post=c.WorldToScreenPoint(d.testSupport);
         d.Cut(post-Vector2.right*sw*7,post+Vector2.right*sw*7);
         Require(d.toppling,"tower cut");
-        yield return new WaitForSecondsRealtime(1.05f);
+        yield return new WaitForSeconds(.29f);
+        Require(d.waves>0 && d.core.transform.position.y>25,"held wave");
+        Capture(c,"Held");
+        yield return new WaitForSeconds(.34f);
+        Capture(c,"Released");
+        yield return new WaitForSeconds(.72f);
         Capture(c,"Topple");
-        yield return new WaitForSecondsRealtime(4);
+        float until=Time.time+5;
+        while(!d.won && Time.time<until)yield return null;
+        yield return new WaitForSecondsRealtime(.27f);Capture(c,"FinishJewel");
+        yield return new WaitForSecondsRealtime(.34f);Capture(c,"FinishBurst");
+        yield return new WaitForSecondsRealtime(.94f);
         if(!d.won)Capture(c,"Settled1");
         Debug.Log($"CHECK core clear {d.won} at {d.core.transform.position}");
         bool allCleared=d.won && d.core.transform.position.y<10 && Mathf.Abs(d.core.transform.position.x)>3;
@@ -199,18 +208,35 @@ public class Smoke : MonoBehaviour {
                 var front=GameObject.Find("Keep front");
                 Require(front && front.GetComponent<Collider>().bounds.size.z<.3f,"thin keep wall");
                 var roomCam=new GameObject("Cutaway").AddComponent<Camera>();
-                roomCam.transform.position=new Vector3(-15,5.58f,-5.16f);
-                roomCam.transform.LookAt(new Vector3(-15,5.16f,1));
+                roomCam.transform.position=new Vector3(-23.4f,7.58f,-7.68f);
+                roomCam.transform.LookAt(new Vector3(-23.4f,7.16f,-1.2f));
                 roomCam.fieldOfView=45;
                 Capture(roomCam,"Study");Destroy(roomCam.gameObject);
                 var fork=d.sling;
                 Vector2 handle=c.WorldToScreenPoint(fork.rig.Mouth);
-                Vector2 draw=handle+Vector2.right*(Balance.Tolerance+c.pixelHeight*Balance.Pull*.78f);
+                Vector2 draw=handle+Vector2.right*(Balance.Tolerance+c.pixelHeight*Balance.Pull*.60f);
                 d.Pointer(handle,true,true);d.Pointer(draw,false,true);
-                Require(fork.predicted && fork.predicted.GetComponent<Block>()==d.goldPier,"hill drag aims at gold pillar");
-                Capture(c,"HillAim");
+                Debug.Log("CHECK aimed "+fork.forecast+" at "+fork.predicted);
+                d.bypassLens=true;Capture(c,"HillRaw");d.bypassLens=false;Capture(c,"HillAim");
+                Require(Physics.Linecast(c.transform.position,d.core.transform.position,out var cover,1) &&
+                    cover.collider.GetComponent<Block>()==d.screenWall,"shield hides gem");
+                Require(fork.predicted && fork.predicted.GetComponent<Block>()==d.barricade,"first shot at gate");
                 d.Pointer(draw,false,false);
-                Require(fork.busy && d.mana==80,"hill tutorial shot");
+                Require(fork.busy && d.mana==80,"first shot cost");
+                yield return new WaitForSeconds(2.75f);
+                Require(d.Breached && !d.won && d.goldPier && !d.goldPier.falling,"gold pier remains");
+                d.Pointer(handle,false,false);
+                handle=c.WorldToScreenPoint(fork.rig.Mouth);
+                draw=handle+Vector2.right*(Balance.Tolerance+c.pixelHeight*Balance.Pull*.86f);
+                d.Pointer(handle,true,true);d.Pointer(draw,false,true);
+                Debug.Log("CHECK second aim "+fork.forecast+" at "+fork.predicted);
+                Capture(c,"GateOpen");
+                Require(fork.predicted && fork.predicted.GetComponent<Block>()==d.goldPier,"second shot at gold pillar");
+                d.Pointer(draw,false,false);
+                Require(fork.busy && d.mana==60,"second shot cost");
+                var predicted=fork.forecast;
+                yield return new WaitForSeconds(1.7f);
+                Require(!fork.busy && Vector3.Distance(fork.impact,predicted)<.25f,"siege point of impact");
             }else{
                 var rock=d.rollers[1];
                 Vector2 mark=c.WorldToScreenPoint(rock.transform.position);
@@ -223,7 +249,8 @@ public class Smoke : MonoBehaviour {
                 yield return new WaitForSecondsRealtime(.8f);
                 Capture(c,"LitRune");
                 yield return new WaitForSecondsRealtime(6.7f);
-                Capture(c,"Rolling");
+                d.bypassLens=true;Capture(c,"RollingRaw");d.bypassLens=false;Capture(c,"Rolling");
+                Require(d.movingStones>=20,"scree release");
                 Debug.Log($"CHECK rolling {rock.transform.position} kinematic={rock.body.isKinematic}");
             }
             float limit=Time.time+5.5f;
@@ -239,7 +266,8 @@ public class Smoke : MonoBehaviour {
         d=FindAnyObjectByType<Diorama>();c=d.cam;
         Vector2 bridge=c.WorldToScreenPoint(d.testSupport);
         d.Cut(bridge-Vector2.right*sw*3,bridge+Vector2.right*sw*3);
-        yield return new WaitForSecondsRealtime(4);
+        yield return new WaitForSeconds(Balance.Freeze+3.8f);
+        if(!d.won)Capture(c,"BridgeAfter");
         Debug.Log("CHECK bonus bridge "+d.won);allCleared &= d.won;
         d.ResetStage(3);
         yield return null; yield return null;

@@ -31,9 +31,9 @@ public partial class Diorama {
     void Win(){
         if(won)return;
         won=true;winTime=Time.unscaledTime;
-        goal=core.transform.position;core.gameObject.SetActive(false);
+        goal=core.transform.position;RevealGem();core.gameObject.SetActive(false);
         mode=Mode.Idle;stroke.enabled=false;sling.Cancel();
-        Burst(goal,"4DFFED",35);Time.timeScale=.3f;
+        Time.timeScale=.24f;
     }
     void Burst(Vector3 pos,string color,int count){
         for(int i=0;i<count;i++){

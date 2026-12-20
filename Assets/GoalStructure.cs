@@ -105,8 +105,8 @@ public partial class Diorama {
             crystal.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;
             // The river balcony and the gate platform tip outwards when their support fails.
             // Spill the loose gem over the lip so a bed of fresh rubble cannot cushion every hit.
-            if(level==1 || level==2){
-                Vector3 spill=level==1?new Vector3(3.85f,1.32f,-.62f):new Vector3(-.55f,1.25f,-3.94f);
+            if(level==1 || level==2 || (level==4 && bridgeFailed)){
+                Vector3 spill=level==1?new Vector3(3.85f,1.32f,-.62f):level==2?new Vector3(-1.2f,1.6f,-5.8f):new Vector3(0,1.06f,-5.6f);
                 crystal.linearVelocity=spill;
                 crystal.angularVelocity=Vector3.Cross(Vector3.up,spill);
             }

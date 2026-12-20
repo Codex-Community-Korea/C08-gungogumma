@@ -64,10 +64,10 @@ public partial class Diorama {
     IEnumerator Release(Block upper,Block lower, Vector3 dir,int wall,Vector3 face){
         Vector3 eye=cam.transform.position;
         upper.suspended=true;
-        if(wall>=0)lower.suspended=true;
+        lower.suspended=true;
         yield return new WaitForSeconds(Balance.Freeze);
+        if(lower)lower.suspended=false;
         if(wall>=0 && lower){
-            lower.suspended=false;
             if(!lower.falling)StartCoroutine(FreeStone(lower,wall,dir,face,-1,eye));
         }
         if(upper){
@@ -91,7 +91,7 @@ public partial class Diorama {
     Block Piece(Block b,Mesh mesh){
         var g=new GameObject("Section");g.transform.SetParent(transform);g.transform.position=b.transform.position;
         g.AddComponent<MeshFilter>().sharedMesh=mesh;
-        g.AddComponent<MeshRenderer>().sharedMaterials=new[]{b.GetComponent<Renderer>().sharedMaterial,Art.Paint("F94737")};
+        g.AddComponent<MeshRenderer>().sharedMaterials=new[]{b.GetComponent<Renderer>().sharedMaterial,Art.Paint("4DFFED")};
         var col=g.AddComponent<MeshCollider>();col.sharedMesh=mesh;col.convex=true;
         var part=g.AddComponent<Block>();part.mass=b.mass*.5f;
         if(b.retainingStone){part.retainingStone=true;ClearRollPath(col);}
@@ -100,11 +100,13 @@ public partial class Diorama {
     }
     public void Cut(Vector2 from,Vector2 to){
         if(Vector2.Distance(from,to)<Balance.Tolerance)return;
+        var trace=new List<(Block,Vector3,int)>();
+        var sliced=new HashSet<Block>();
         var touched=new HashSet<Block>();
         int samples=Mathf.CeilToInt(Vector2.Distance(from,to)/3);
         for(int i=0;i<=samples;i++)
             if(Physics.Raycast(cam.ScreenPointToRay(Vector2.Lerp(from,to,(float)i/samples)),out var hit,cam.farClipPlane,1)){
-                var b=hit.collider.GetComponent<Block>();if(b&&!b.falling&&!b.suspended)touched.Add(b);
+                var b=hit.collider.GetComponent<Block>();if(b&&!b.falling&&!b.suspended){touched.Add(b);trace.Add((b,hit.point,i));}
             }
         var a=cam.ScreenPointToRay(from);var z=cam.ScreenPointToRay(to);
         var plane=new Plane(Vector3.Cross(a.direction,z.direction).normalized,cam.transform.position);
@@ -131,11 +133,11 @@ public partial class Diorama {
                 detail.SetParent(plane.GetSide(detail.position)?upper.transform:lower.transform,true);
             }
             b.gameObject.SetActive(false);Destroy(b.gameObject);blocks.Remove(b);
-            if(splits++<14)StartCoroutine(SlashLight(upper,hi,kick,plane.normal));
+            splits++;sliced.Add(b);
             StartCoroutine(Release(upper,lower,kick,b.wall,plane.normal));
         }
         CheckWizardCut(hits,kick);
-        if(splits>0){Sound(cutSound,.84f);StartCoroutine(Thump(disturbed));}
+        if(splits>0){TraceWaves(trace,sliced);Sound(cutSound,.84f);StartCoroutine(Thump(disturbed));}
     }
     IEnumerator Thump(HashSet<int> walls){
         yield return new WaitForSeconds(Balance.Freeze);

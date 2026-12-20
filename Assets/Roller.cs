@@ -50,7 +50,7 @@ namespace RuneSmash {
         void FixedUpdate(){
             if(!body.isKinematic || (stop && !stop.falling && stop.gameObject.activeSelf))return;
             body.isKinematic=false;body.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;
-            body.WakeUp();
+            body.WakeUp();owner.ReleaseScree(this);
         }
         void OnCollisionEnter(Collision c){
             var target=c.collider.GetComponent<Block>();

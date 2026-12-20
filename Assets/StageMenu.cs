@@ -4,8 +4,8 @@ public partial class Diorama {
     static readonly Color Gold=new Color(1,.8f,.37f), Cream=new Color(1,.97f,.85f),
         Ink=new Color(.045f,.095f,.15f,.96f), Mint=new Color(.35f,.96f,.86f);
     static Font korean;
-    static readonly string[] Captions={"탑 쓰러뜨리기   /   베기 무제한","투창 연습   /   금빛 기둥","낙석과 성문   /   마나 100"};
-    static readonly string[] Names={"마법사의 탑","바람 언덕","바위 고개"};
+    static readonly string[] Captions={"탑 쓰러뜨리기   /   베기 무제한","협곡 공성전   /   투창 20","낙석과 성문   /   마나 100"};
+    static readonly string[] Names={"마법사의 탑","폭포의 종탑","바위 고개"};
     float Unit=>Mathf.Min(Screen.width/1280f,Screen.height/760f);
     void MenuView(){
         var q=Quaternion.Euler(level==0?24:31,26+Mathf.Sin(Time.unscaledTime*.18f)*10,0);
@@ -95,7 +95,8 @@ public partial class Diorama {
             if(level==2 && mode==Mode.Idle)
                 controls="보라색 룬 클릭  폭탄 30    ·    바위를 굴려 성문 옆 나무 받침을 부수세요";
             if(level==1 && mode==Mode.Idle && !sling.busy && mana>=Balance.Spear)
-                controls="오른쪽 새총을 오른쪽으로 당기세요    ·    금빛 기둥에 십자선 맞추기    ·    휠로 각도 조절";
+                controls=Breached?"방벽 돌파    ·    조금 더 당겨 금빛 기둥을 노리세요    ·    휠로 각도 조절":
+                    "언덕의 새총을 오른쪽으로 당겨 다리 끝 방벽을 부수세요    ·    휠로 각도 조절";
             Panel(new Rect(w/2-406,h-66,812,48),Ink);
             Label(controls,w/2-401,h-43,802,17,Cream,true);
             if(Time.time<expires){

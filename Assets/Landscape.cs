@@ -5,20 +5,29 @@ public partial class Diorama {
     Transform Prop(string id,float x,float y,float z,float w,float h,float d,string color, PrimitiveType shape=PrimitiveType.Cube){
         return Decor(id,shape,new Vector3(x,y,z),new Vector3(w,h,d),color);
     }
+    void Leaf(float x,float y,float z,float width,float height,float depth,string color,int seed){
+        var leaf=new GameObject("Foliage").transform;leaf.SetParent(transform);
+        leaf.position=new Vector3(x,y,z);leaf.localScale=new Vector3(width,height,depth)*.5f;
+        leaf.rotation=Quaternion.Euler(seed%19,seed*47,seed%14-7);
+        leaf.gameObject.AddComponent<MeshFilter>().sharedMesh=Roller.Granite(seed);
+        leaf.gameObject.AddComponent<MeshRenderer>().sharedMaterial=Art.Paint(color);
+    }
     void Tree(float x,float z,float scale,int kind){
-        Prop("Trunk",x,.62f*scale,z,.36f,1.22f*scale,.36f,"77432A");
-        string[] colors={"24785A","449649","E79025","9EC344"};
-        Prop("Shade",x,.025f,z,1.88f*scale,.018f,1.88f*scale,"558245",Cylinder);
-        if(kind%2==1){
-            for(int i=0;i<3;i++){
-                float w=(1.84f-.39f*i)*scale;
-                var leaves=Prop("Fir",x,scale*(1.35f+.77f*i),z,w,1.06f*scale,w,i==0?"22695C":i==1?"268568":"60B557");
-                leaves.Rotate(0,i*21,0);
-            }
-        }else{
-            Prop("Orchard",x,1.94f*scale,z,1.88f*scale,2.26f*scale,1.88f*scale,colors[kind%4],Sphere);
-            Prop("Crown",x+.54f*scale,2.2f*scale,z+.22f,1.27f*scale,1.46f*scale,1.2f*scale,kind==2?"F4B234":"60AC46",Sphere);
+        int seed=Mathf.RoundToInt(Mathf.Abs(x*79+z*11));
+        Prop("Trunk",x,.78f*scale,z,.31f*scale,1.6f*scale,.31f*scale,"77432A");
+        Prop("Shade",x,.014f,z,1.85f*scale,.012f,1.85f*scale,"558245",Cylinder);
+        bool pine=kind%2==1;
+        string low=pine?"22695C":kind==2?"739D33":"345F39";
+        string high=pine?"268568":kind==2?"9BBE39":"60A041";
+        Leaf(x,1.66f*scale,z,1.96f*scale,1.89f*scale,2.12f*scale,low,seed);
+        for(int i=0;i<5;i++){
+            float a=seed+i*2.4f,r=scale*(pine?.32f:.63f);
+            float w=(pine?1.34f:1.58f)*scale;
+            Leaf(x+r*Mathf.Cos(a),(1.75f+.164f*i)*scale,z+r*Mathf.Sin(a),
+                w,w*(pine?1.31f:.9f),w*.94f,i<2?low:high,seed+i);
         }
+        Leaf(x+.1f*scale,(pine?2.91f:2.64f)*scale,z,1.26f*scale,(pine?1.94f:1.17f)*scale,
+            1.22f*scale,pine?"60B557":kind==2?"BBD34D":"739D33",seed+9);
     }
     // Terrain extends beyond the farthest orbit. Fade distant fields into the sky.
     const float Field=1600;

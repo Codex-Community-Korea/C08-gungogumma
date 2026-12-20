@@ -46,7 +46,7 @@ public partial class Diorama {
         hillside.AddComponent<MeshFilter>().sharedMesh=hillMesh;
         hillside.AddComponent<MeshRenderer>().sharedMaterials=System.Array.ConvertAll(
             new[]{"D79752","D29151","DD9D57","92AE43","839E39"},Art.Paint);
-        hillside.AddComponent<MeshCollider>().sharedMesh=hillMesh;
+        var ground=hillside.AddComponent<MeshCollider>();ground.sharedMesh=hillMesh;hillsideCollider=ground;
 
         var rng=new System.Random(379);
         float R(float min,float max)=>Mathf.Lerp(min,max,(float)rng.NextDouble());
@@ -96,6 +96,7 @@ public partial class Diorama {
             stone.transform.position=new Vector3(bx,GradeY(bx)+2.37f,z);
             rollers[i]=stone.AddComponent<Roller>();
             rollers[i].Build(this,bar,2.22f,i+34);
+            BankStones(rollers[i],i);
         }
         for(int i=0;i<10;i++){
             Tree(-26+i*5.74f,22+i%3*2.15f,1.4f+i%3*.31f,i%3);
@@ -152,7 +153,10 @@ public partial class Diorama {
     IEnumerator RockCrush(Block target,Vector3 p,float speed){
         yield return null;
         if(!target || !target.gameObject.activeSelf || target.falling)yield break;
-        if(target==timber)rockHit=true;
+        if(target==timber){
+            rockHit=true;
+            for(int k=0;k<6;k++)StartCoroutine(Puff(p+Vector3.forward*(k-3)*.48f,4.1f+k*.55f,k*.46f-1.2f));
+        }
         int id=target.wall;
         Shatter(target,p,Vector3.right*Mathf.Min(speed*.58f,7),4.5f);
         if(id>=0)Settle(id);

@@ -21,6 +21,21 @@ public static class Studio
             AssetDatabase.CreateAsset(rp,pipeline);
         }
         GraphicsSettings.defaultRenderPipeline=rp;
+        var forward=AssetDatabase.LoadAssetAtPath<UniversalRendererData>("Assets/Forward.asset");
+        var lens=forward.rendererFeatures.Find(f=>f is FullScreenPassRendererFeature && f.name=="Miniature lens") as FullScreenPassRendererFeature;
+        if(!lens){
+            lens=ScriptableObject.CreateInstance<FullScreenPassRendererFeature>();
+            lens.name="Miniature lens";
+            lens.injectionPoint=FullScreenPassRendererFeature.InjectionPoint.BeforeRenderingTransparents;
+            lens.requirements=ScriptableRenderPassInput.Depth;
+            lens.fetchColorBuffer=true;
+            lens.passMaterial=new Material(Resources.Load<Shader>("MiniatureLens")){name="Miniature lens"};
+            AssetDatabase.AddObjectToAsset(lens.passMaterial,forward);
+            AssetDatabase.AddObjectToAsset(lens,forward);
+            forward.rendererFeatures.Add(lens);
+            EditorUtility.SetDirty(forward);
+            AssetDatabase.SaveAssets();
+        }
         if(!AssetDatabase.LoadAssetAtPath<Material>("Assets/Resources/Paint.mat"))
             AssetDatabase.CreateAsset(new Material(Shader.Find("Universal Render Pipeline/Lit")),"Assets/Resources/Paint.mat");
         PlayerSettings.productName="Rune Smash 3D";

@@ -67,11 +67,12 @@ public partial class Diorama {
     void LateUpdate(){
         if(!gleam || won)return;
         float beat=.5f+.5f*Mathf.Sin(Time.time*4.7f);
-        if(crystal.isKinematic)
-            gemFace.rotation=cam.transform.rotation*Quaternion.Euler(0,9*Mathf.Sin(Time.time*1.6f),-33);
+        float visibleScale=Mathf.Clamp(UnitsForPixels(core.transform.position,14)/gemSize,1,3.65f);
+        gemFace.localScale=Vector3.one*visibleScale;
+        gemFace.rotation=cam.transform.rotation*Quaternion.Euler(0,9*Mathf.Sin(Time.time*1.6f),-33);
         Vector3 sight=(cam.transform.position-core.transform.position).normalized;
-        gleam.SetPositionAndRotation(core.transform.position+sight*gemSize*.5f,cam.transform.rotation);
-        gleam.localScale=Vector3.one*gemSize*(5.55f+.86f*beat);
+        gleam.SetPositionAndRotation(core.transform.position+sight*gemSize*.5f*visibleScale,cam.transform.rotation);
+        gleam.localScale=Vector3.one*gemSize*visibleScale*(5.55f+.86f*beat);
         aura.SetFloat("_Energy",.65f+beat*.48f);
         radiance.intensity=.47f+beat*.43f;
     }

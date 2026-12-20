@@ -17,10 +17,14 @@ public partial class Diorama {
     }
     void OnDestroy(){
         if(aura)Destroy(aura);
+        if(dustPaint)Destroy(dustPaint);
+        if(rumble)Destroy(rumble);
+        if(wavePaint)Destroy(wavePaint);
         if(shellPaint)Destroy(shellPaint);
         if(firePaint)Destroy(firePaint);
         if(crystalMesh)Destroy(crystalMesh);
         if(hillMesh)Destroy(hillMesh);
+        if(hillGround)Destroy(hillGround);
         if(cutSound)Destroy(cutSound);
         if(impactSound)Destroy(impactSound);
     }
@@ -96,47 +100,6 @@ public partial class Diorama {
         }
         Destroy(flash.gameObject);
         foreach(var chip in chips)Destroy(chip.gameObject);
-    }
-    IEnumerator SlashLight(Block upper,Mesh mesh,Vector3 direction,Vector3 face){
-        Vector3[] pts=mesh.vertices;
-        float lo=float.PositiveInfinity,hi=float.NegativeInfinity;
-        Vector3 from=Vector3.zero,to=Vector3.zero;
-        foreach(int idx in mesh.GetTriangles(1)){
-            Vector3 pt=pts[idx]+upper.transform.position;
-            float x=Vector3.Dot(pt,direction);
-            if(x<lo){lo=x;from=pt;}
-            if(x>hi){hi=x;to=pt;}
-        }
-        // Project the glowing seam onto the camera side of the cut, never past its ends.
-        Vector3 mid=(from+to)/2;
-        Vector3 toward=(cam.transform.position-mid).normalized;
-        float depth=0;
-        foreach(int idx in mesh.GetTriangles(1))
-            depth=Mathf.Max(depth,Vector3.Dot(upper.transform.position+pts[idx]-mid,toward));
-        from+=toward*(depth+.06f);to+=toward*(depth+.06f);
-        var glow=Art.Part(transform,"Slash",PrimitiveType.Cylinder,"F94737");
-        var edge=Art.Part(transform,"Flash",PrimitiveType.Cylinder,"FFF6A1");
-        var sparks=new Transform[6];
-        for(int j=0;j<sparks.Length;j++)
-            sparks[j]=Art.Part(transform,"Ember",PrimitiveType.Cube,j%2==0?"FFC54A":"FFF6A1");
-        for(float elapsed=0;elapsed<.4f;elapsed+=Time.deltaTime){
-            float t=elapsed/.4f, shrink=1-t;
-            Vector3 end=Vector3.Lerp(from,to,Mathf.Min(1,t*8+.03f));
-            Art.Join(glow,from,end,.19f*shrink);
-            Art.Join(edge,from+toward*.11f,end+toward*.11f,.085f*shrink);
-            for(int j=0;j<sparks.Length;j++){
-                float f=(j+.5f)/sparks.Length;
-                Vector3 d=direction*(.38f+f)+face*(j%2==0?1:-1)*(1.2f+f);
-                float burst=Mathf.Clamp01((elapsed-Balance.Freeze)/.2f);
-                var p=sparks[j];
-                p.position=Vector3.Lerp(from,to,f)+d*burst-Vector3.up*burst*burst*.28f;
-                p.rotation=Quaternion.LookRotation(d);
-                p.localScale=new Vector3(.081f,.081f,.56f)*(1-burst);
-            }
-            yield return null;
-        }
-        foreach(var p in sparks)Destroy(p.gameObject);
-        Destroy(edge.gameObject);Destroy(glow.gameObject);
     }
 }
 }

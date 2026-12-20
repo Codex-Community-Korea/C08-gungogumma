@@ -63,7 +63,8 @@ public partial class Diorama {
             b.Fall((drift+(bounds.center-point).normalized*scatter)*b.mass,bounds.center);
             return;
         }
-        int count=b.wall>=0?2:Mathf.Clamp(Mathf.CeilToInt(bounds.size.magnitude*1.55f),3,12);
+        bool gateDebris=b==barricade || b==screenWall;
+        int count=gateDebris?23:b.wall>=0?2:Mathf.Clamp(Mathf.CeilToInt(bounds.size.magnitude*1.55f),3,12);
         var chunks=Crack(b,point,count);
         if(chunks.Count<2){
             foreach(var chunk in chunks)Destroy(chunk);
@@ -77,7 +78,7 @@ public partial class Diorama {
         foreach(var mesh in chunks){
             var center=mesh.bounds.center;
             var points=mesh.vertices;
-            for(int j=0;j<points.Length;j++)points[j]=(points[j]-center)*(b.wall>=0?.79f:.947f);
+            for(int j=0;j<points.Length;j++)points[j]=(points[j]-center)*(gateDebris?.69f:b.wall>=0?.79f:.947f);
             mesh.vertices=points;mesh.RecalculateBounds();
             var g=new GameObject("Debris");g.transform.SetParent(transform);g.transform.position=center;
             g.AddComponent<MeshFilter>().sharedMesh=mesh;
@@ -88,6 +89,12 @@ public partial class Diorama {
             Vector3 outward=(center-bounds.center).normalized;
             Vector3 away=(center-point).normalized;
             Vector3 speed=inherited*.6f+drift+(outward*.75f+away*.35f+Vector3.up*.31f)*scatter;
+            if(gateDebris){
+                // Split the shattered doors outwards over the parapets, clear of the second shot.
+                float side=center.z<-2 ? -1:1;
+                speed=new Vector3(3.8f+outward.x*2,1+outward.y*4,side*(6+3*Mathf.Abs(outward.z)));
+                StartCoroutine(ShedGate(part,col));
+            }
             part.Fall(speed*part.mass,center);
             if(b.retainingStone)ClearRollPath(col);
             part.body.angularVelocity=Random.onUnitSphere*Random.Range(3f,7f);
