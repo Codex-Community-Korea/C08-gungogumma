@@ -12,7 +12,7 @@ namespace RuneSmash
             m = new Material(Shader.Find(UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline ?
                     "Universal Render Pipeline/Lit" : "Standard")) {color=color,name=hex};
             if(m.HasProperty("_Smoothness"))m.SetFloat("_Smoothness",.32f);
-            if(hex=="19ccb7"||hex=="4DFFED"||hex=="FFC54A"||hex=="F94737"){
+            if(hex=="FFF6A1"||hex=="19ccb7"||hex=="4DFFED"||hex=="FFC54A"||hex=="F94737"){
                 m.EnableKeyword("_EMISSION");
                 m.SetColor("_EmissionColor",color*.8f);
             }
@@ -27,6 +27,7 @@ namespace RuneSmash
                 if(col){col.enabled=false;Object.Destroy(col);}
             }
             g.GetComponent<Renderer>().sharedMaterial=Paint(color);
+            if(name=="Crosshair"||name=="Dot"||name=="Arrow"||name=="Flash"||name=="Slash")g.GetComponent<Renderer>().shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
             g.transform.SetParent(parent,false);
             return g.transform;
         }

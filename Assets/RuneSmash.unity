@@ -119,7 +119,7 @@ NavMeshSettings:
     debug:
       m_Flags: 0
   m_NavMeshData: {fileID: 0}
---- !u!1 &1494987162
+--- !u!1 &1576172501
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -127,8 +127,8 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 1494987164}
-  - component: {fileID: 1494987163}
+  - component: {fileID: 1576172503}
+  - component: {fileID: 1576172502}
   m_Layer: 0
   m_Name: Rune Smash
   m_TagString: Untagged
@@ -136,13 +136,13 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &1494987163
+--- !u!114 &1576172502
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1494987162}
+  m_GameObject: {fileID: 1576172501}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 8f5b22b8228c0984991153dba74a4386, type: 3}
@@ -153,13 +153,16 @@ MonoBehaviour:
   core: {fileID: 0}
   won: 0
   mana: 100
---- !u!4 &1494987164
+  muted: 0
+  testSupport: {x: 0, y: 0, z: 0}
+  holes: 0
+--- !u!4 &1576172503
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1494987162}
+  m_GameObject: {fileID: 1576172501}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -172,4 +175,4 @@ Transform:
 SceneRoots:
   m_ObjectHideFlags: 0
   m_Roots:
-  - {fileID: 1494987164}
+  - {fileID: 1576172503}

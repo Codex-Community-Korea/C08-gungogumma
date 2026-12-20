@@ -1,0 +1,98 @@
+using UnityEngine;
+namespace RuneSmash {
+public partial class Diorama {
+    static readonly Color Gold=new Color(1,.8f,.37f), Cream=new Color(1,.97f,.85f),
+        Ink=new Color(.045f,.095f,.15f,.96f), Mint=new Color(.35f,.96f,.86f);
+    static Font korean;
+    static readonly string[] Captions={"누각 발코니   /   베기 무제한","측면 망루   /   마나 100","두 탑 사이 다리   /   마나 100"};
+    static readonly string[] Names={"바람의 성문","청동 망루","붉은 요새"};
+    float Unit=>Mathf.Min(Screen.width/1280f,Screen.height/760f);
+    void MenuView(){
+        var q=Quaternion.Euler(31,26+Mathf.Sin(Time.unscaledTime*.18f)*10,0);
+        cam.transform.SetPositionAndRotation(Vector3.up*3-q*Vector3.forward*65-q*Vector3.right*10,q);
+    }
+    bool OverButtons(Vector2 point){
+        return point.x>Screen.width-302*Unit && point.y>Screen.height-69*Unit;
+    }
+    void OnGUI(){
+        if(!korean)korean=Font.CreateDynamicFontFromOSFont(new[]{"Malgun Gothic","맑은 고딕","Arial"},28);
+        float u=Unit, w=Screen.width/u,h=Screen.height/u;
+        var old=GUI.matrix;
+        GUI.matrix=Matrix4x4.Scale(new Vector3(u,u,1));
+        var cursor=Event.current.mousePosition;
+        void Panel(Rect r,Color background){
+            GUI.color=background;GUI.DrawTexture(r,Texture2D.whiteTexture);GUI.color=Color.white;
+        }
+        void Label(string text,float x,float y,float width,int size,Color color,bool center=false,bool bold=false){
+            var style=new GUIStyle(GUI.skin.label){font=korean,fontSize=size,fontStyle=bold?FontStyle.Bold:FontStyle.Normal,
+                alignment=center?TextAnchor.MiddleCenter:TextAnchor.MiddleLeft,wordWrap=false};
+            style.normal.textColor=color;
+            GUI.Label(new Rect(x,y-size,width,size*2),text,style);
+        }
+        bool Button(string text,float x,float y,float width,bool accent=false){
+            var r=new Rect(x,y,width,42);
+            bool bright=r.Contains(cursor)||accent;
+            Panel(r,bright?Gold:Ink);Label(text,x,y+20,width,16,bright?Ink:Cream,true,true);
+            return GUI.Button(r,GUIContent.none,GUIStyle.none);
+        }
+        if(!playing){
+            float x=48,y=(h-656)/2;
+            Panel(new Rect(0,0,446,h),Ink);
+            Panel(new Rect(445,0,2,h),Gold);
+            Label("R U N E    /    S M A S H     3 D",x,y+24,360,16,Gold,false,true);
+            Label("룬 스매시",x-4,y+85,367,56,Cream,false,true);
+            Label("성채를 무너뜨려 코어를 깨세요.",x,y+148,365,19,Cream);
+            Label("스테이지 선택",x,y+225,335,17,Mint,false,true);
+            for(int i=0;i<3;i++){
+                var r=new Rect(x,y+259+101*i,352,87);
+                bool on=r.Contains(cursor);
+                Color fg=on?Ink:Cream;
+                Panel(r,on?Gold:new Color(.115f,.2f,.27f));
+                Panel(new Rect(x,r.y,4,87),i==level?Gold:Mint);
+                Label($"0{i+1}",x+17,r.y+41,63,28,on?Ink:Gold,false,true);
+                Label(Names[i],x+85,r.y+28,253,21,fg,false,true);
+                Label(Captions[i],x+85,r.y+58,260,15,on?Ink:new Color(.76f,.83f,.86f));
+                if(GUI.Button(r,GUIContent.none,GUIStyle.none))ResetStage(i);
+            }
+            Label("클릭 또는 숫자 키 1 · 2 · 3 으로 시작",x,y+585,375,15,Cream);
+            if(Button(muted?"소리 켜기":"소리 끄기",x,y+612,119))ToggleMute();
+            if(Button("종료",x+239,y+612,112))Application.Quit();
+        }else if(won){
+            if(Time.unscaledTime-winTime>1){
+                Panel(new Rect(w/2-214,h-165,428,141),Ink);
+                Label("코어 파괴 성공",w/2-209,h-128,418,26,Gold,true,true);
+                if(Button("메뉴",w/2-194,h-91,89))ResetStage(level,false);
+                if(Button("재시작",w/2-97,h-91,99))ResetStage(level);
+                if(Button(level==2?"처음부터":"다음 스테이지",w/2+11,h-91,182,true))ResetStage(level+1);
+            }
+        }else{
+            Panel(new Rect(22,18,258,83),Ink);
+            Label($"0{level+1}    {stage.name}",37,42,230,20,Cream,false,true);
+            Label(level==0?"베기 무제한":$"마나   {mana} / 100",37,74,230,16,Mint);
+            Panel(new Rect(37,90,222*(level==0?1:mana/100f),3),Mint);
+            if(Button(muted?"소리 켜기":"소리 끄기",w-292,18,91))ToggleMute();
+            if(Button("재시작 R",w-195,18,92))ResetStage(level);
+            if(Button("메뉴 M",w-97,18,78))ResetStage(level,false);
+            string controls=mode==Mode.Aim?"당겨서 조준    /    놓아서 발사   20    /    우클릭 취소":
+                level==0?"드래그로 베기     ·     우클릭 회전 / 시전 취소     ·     휠 확대":"드래그  베기 15     ·     길게 누르기  새총 20     ·     클릭  폭탄 30     ·     우클릭  회전 / 취소";
+            Panel(new Rect(w/2-406,h-66,812,48),Ink);
+            Label(controls,w/2-401,h-43,802,17,Cream,true);
+            if(Time.time<expires){
+                Panel(new Rect(w/2-150,h-120,300,40),Ink);
+                Label(notice,w/2-150,h-101,300,17,Gold,true);
+            }
+            if(Physics.Linecast(cam.transform.position,goal,out var cover,1)&&cover.collider.gameObject!=core.gameObject){
+                Vector3 sc=cam.WorldToScreenPoint(goal)/u;
+                if(sc.z>0){
+                    Label("◆",sc.x-25,h-sc.y-12,50,25,Ink,true);
+                    Label("◆",sc.x-25,h-sc.y-12,50,17,Mint,true);
+                }
+            }
+        }
+        GUI.matrix=old;
+    }
+    void ToggleMute(){
+        muted=!muted; PlayerPrefs.SetInt("mute",muted?1:0);
+    }
+}
+}

@@ -4,10 +4,13 @@ namespace RuneSmash {
         public Block support;
         public Rigidbody body;
         public bool falling;
+        public int wall=-1, row;
+        public float along;
+        public bool suspended;
         public float mass;
         void OnDestroy(){
             var filter=GetComponent<MeshFilter>();
-            if(filter && filter.sharedMesh && filter.sharedMesh.name=="Cut")Destroy(filter.sharedMesh);
+            if(filter && filter.sharedMesh && (filter.sharedMesh.name=="Cut"||filter.sharedMesh.name=="Tiled roof"))Destroy(filter.sharedMesh);
         }
         public void Fall(Vector3 kick, Vector3 at){
             if(!body)body=gameObject.AddComponent<Rigidbody>();

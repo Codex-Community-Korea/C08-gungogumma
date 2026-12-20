@@ -10,10 +10,10 @@ public partial class Diorama:MonoBehaviour {
     public static int level;
     public static bool playing;
     public int mana=Balance.Mana;
-    float yaw, distance=46, started, winTime, expires;
+    float yaw, distance=58, started, winTime, expires;
     string notice="";
     Vector2 press;
-    enum Mode { Idle,Wait,Cut,Aim }
+    enum Mode { Idle,Wait,Cut,Aim,Cancelled }
     Mode mode;
     LineRenderer stroke;
     Vector3 goal;
@@ -25,42 +25,64 @@ public partial class Diorama:MonoBehaviour {
         var light=new GameObject("Afternoon").AddComponent<Light>();
         light.type=LightType.Directional;light.transform.rotation=Quaternion.Euler(49,-36,0);
         light.intensity=.78f;light.color=new Color(1,.94f,.87f);light.shadows=LightShadows.Soft;
+        light.shadowStrength=.69f;
         RenderSettings.ambientMode=UnityEngine.Rendering.AmbientMode.Flat;
         RenderSettings.ambientLight=new Color(.34f,.38f,.45f);
         Orbit();
         sling=gameObject.AddComponent<Sling>();sling.Setup(cam);
-        sling.onImpact=(hit,force)=>{
-            var b=hit.collider.GetComponent<Block>();
-            if(b)Knock(b,force,hit.point);
-            Burst(hit.point,"FFC54A",10);
-        };
+        sling.onImpact=SpearHit;
+        SetupAudio();
         stroke=gameObject.AddComponent<LineRenderer>();stroke.sharedMaterial=Art.Paint("FFC54A");
         stroke.startWidth=stroke.endWidth=.025f;stroke.enabled=false;
         Build();
+        if(!playing)MenuView();
+        if(!Application.isEditor && System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-runePreview")>=0)
+            StartCoroutine(PreviewFrames());
+    }
+    // Optional build check, no input automation or capture outside this game.
+    System.Collections.IEnumerator PreviewFrames(){
+        for(int i=0;i<2;i++){
+            yield return new WaitForSecondsRealtime(.8f);
+            ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(Application.persistentDataPath,i==0?"Menu.png":"Game.png"));
+            yield return new WaitForSecondsRealtime(.7f);
+            playing=true;
+            yaw=28;Orbit();
+        }
+        Application.Quit();
     }
     void Orbit(){
         var rot=Quaternion.Euler(35,yaw,0);
         cam.transform.SetPositionAndRotation(new Vector3(0,2.4f,0)-rot*Vector3.forward*distance,rot);
     }
-    void ResetStage(int index){
-        playing=true;level=index%3;Time.timeScale=1;
+    public void ResetStage(int index,bool enter=true){
+        playing=enter;level=index%3;Time.timeScale=1;
         SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
     }
     bool Pay(int amount){
-        if(mana<amount){notice="NOT ENOUGH MANA";expires=Time.time+1;return false;}
+        if(mana<amount){notice="마나가 부족합니다";expires=Time.time+1;return false;}
         mana-=amount;return true;
     }
     public bool Place(Vector2 screen){
         var ray=cam.ScreenPointToRay(screen);
-        if(!Physics.Raycast(ray,out var hit,130,1)||hit.normal.y<.55f||Mathf.Max(Mathf.Abs(hit.point.x),Mathf.Abs(hit.point.z))>15)return false;
+        if(!Physics.Raycast(ray,out var hit,130,1)||hit.normal.y<.55f||Mathf.Max(Mathf.Abs(hit.point.x),Mathf.Abs(hit.point.z))>Balance.Board/2)return false;
         sling.Place(hit.point);return true;
     }
+    public void CancelCast(){
+        if(mode==Mode.Idle || mode==Mode.Cancelled)return;
+        sling.Cancel(); stroke.enabled=false;mode=Mode.Cancelled;
+        notice="시전 취소"; expires=Time.time+.6f;
+    }
+    void OnApplicationFocus(bool active){if(!active&&sling)CancelCast();}
     void Update(){
-        if(Input.GetKeyDown(KeyCode.R)){ResetStage(level);return;}
         if(!playing){
-            if(Input.GetKeyDown(KeyCode.Space)||Input.GetMouseButtonDown(0))playing=true;
+            MenuView();
+            for(int i=0;i<3;i++)
+                if(Input.GetKeyDown((KeyCode)((int)KeyCode.Alpha1+i))){ResetStage(i);return;}
+            if(Input.GetKeyDown(KeyCode.Return)||Input.GetKeyDown(KeyCode.Space))ResetStage(level);
             return;
         }
+        if(Input.GetKeyDown(KeyCode.M)){ResetStage(level,false);return;}
+        if(Input.GetKeyDown(KeyCode.R)){ResetStage(level);return;}
         if(won){
             float t=Time.unscaledTime-winTime;
             cam.fieldOfView=Mathf.Lerp(39,35,Mathf.Clamp01(t*4));
@@ -69,19 +91,36 @@ public partial class Diorama:MonoBehaviour {
             return;
         }
         TickBombs();
-        if(Input.GetKeyDown(KeyCode.Escape)){mode=Mode.Idle;if(!sling.busy)sling.Cancel();stroke.enabled=false;}
-        Vector2 now=Input.mousePosition;
+        UpdateGoal();
+        Pointer(Input.mousePosition,Input.GetMouseButtonDown(0),Input.GetMouseButton(0),
+            Input.GetMouseButtonDown(1),Input.GetMouseButton(1),Input.GetKeyDown(KeyCode.Escape),
+            Input.GetAxisRaw("Mouse X"),Input.mouseScrollDelta.y);
+    }
+    internal void Pointer(Vector2 now,bool down,bool held,bool rightDown=false,bool rightHeld=false,
+                          bool escape=false,float turn=0,float zoom=0){
+        if(mode==Mode.Cancelled){
+            if(!held&&!rightHeld)mode=Mode.Idle;
+            return;
+        }
+        if(escape){
+            if(mode!=Mode.Idle)CancelCast();else ResetStage(level,false);
+            return;
+        }
+        if(mode!=Mode.Idle && (rightDown||rightHeld)){CancelCast();return;}
+        if(mode==Mode.Idle&&down&&(rightDown||rightHeld)){
+            mode=Mode.Cancelled;return;
+        }
         if(mode==Mode.Idle){
-            if(Input.GetMouseButton(1)){yaw+=Input.GetAxisRaw("Mouse X")*4;Orbit();return;}
-            distance=Mathf.Clamp(distance-Input.mouseScrollDelta.y*2,25,57);Orbit();
-            if(Input.GetMouseButtonDown(0)&&!sling.busy){press=now;started=Time.time;mode=Mode.Wait;}
+            if(rightHeld){yaw+=turn*4;Orbit();return;}
+            distance=Mathf.Clamp(distance-zoom*2,25,80);Orbit();
+            if(down&&!sling.busy&&!OverButtons(now)){press=now;started=Time.time;mode=Mode.Wait;}
             return;
         }
         Vector2 d=now-press;
         if(mode==Mode.Wait){
             if(level>0&&Time.time-started>=Balance.Hold){
                 if(mana<Balance.Spear||!Place(press)){
-                    notice=mana<Balance.Spear?"NOT ENOUGH MANA":"HOLD ON A FLAT SURFACE";expires=Time.time+1.3f;mode=Mode.Idle;return;
+                    notice=mana<Balance.Spear?"마나가 부족합니다":"평평한 곳을 길게 누르세요";expires=Time.time+1.3f;mode=Mode.Idle;return;
                 }
                 mode=Mode.Aim;
             }else if(d.magnitude>Balance.Tolerance)mode=Mode.Cut;
@@ -95,7 +134,7 @@ public partial class Diorama:MonoBehaviour {
             stroke.SetPosition(0,cam.ScreenToWorldPoint(new Vector3(press.x,press.y,4)));
             stroke.SetPosition(1,cam.ScreenToWorldPoint(new Vector3(now.x,now.y,4)));
         }
-        if(!Input.GetMouseButton(0)){
+        if(!held){
             if(mode==Mode.Aim){
                 if(sling.power>.01f && Pay(Balance.Spear))sling.Fire();else sling.Cancel();
             }else if(mode==Mode.Cut && d.magnitude>Balance.Tolerance && (level==0||Pay(Balance.Cut)))Cut(press,now);
@@ -103,34 +142,6 @@ public partial class Diorama:MonoBehaviour {
             mode=Mode.Idle;stroke.enabled=false;
         }
     }
-    void OnGUI(){
-        float w=Screen.width,h=Screen.height;
-        var style=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter,fontStyle=FontStyle.Bold};
-        void Text(string label,float center,float top,int size,Color c){
-            style.fontSize=size;
-            var rect=new Rect(center-w/2,top-size,w,size*2);
-            style.normal.textColor=new Color(.06f,.08f,.14f,.83f);
-            GUI.Label(rect,label,style);rect.y-=2;style.normal.textColor=c;GUI.Label(rect,label,style);
-        }
-        var gold=new Color(1,.84f,.43f);
-        if(!playing){
-            Text("R U N E    S M A S H",w/2,h*.22f,Mathf.RoundToInt(h*.064f),Color.white);
-            Text("BREAK THE CORE WITH FALLING STONE",w/2,h*.29f,17,gold);
-            Text("CLICK   TO   PLAY",w/2,h*.81f,24,Color.white);return;
-        }
-        if(won){
-            Text("CORE   SHATTERED",w/2,h*.25f,36,gold);
-            if(Time.unscaledTime-winTime>1)Text(level<2?"SPACE    /    NEXT STAGE":"SPACE    /    PLAY AGAIN",w/2,h*.77f,20,Color.white);
-            return;
-        }
-        Text($"0{level+1}    /    {stage.name}",w/2,32,22,Color.white);
-        Text(level==0?"SLICE   ·   UNLIMITED":$"MANA    {mana}    /    100",w/2,61,16,gold);
-        Text(level==0?"DRAG   Slice     /     RMB   Orbit     /     SCROLL   Zoom     /     R   Reset":
-            "DRAG   Slice 15     /     HOLD   Sling 20     /     TAP   Bomb 30     /     RMB   Orbit     /     R   Reset",w/2,h-28,Mathf.Clamp((int)(w/76),11,18),Color.white);
-        if(Time.time<expires)Text(notice,w/2,h-63,17,gold);
-        if(Physics.Linecast(cam.transform.position,goal,out var cover,1)&&cover.collider.gameObject!=core.gameObject){
-            var sc=cam.WorldToScreenPoint(goal);Text("◇",sc.x,h-sc.y,26,Color.cyan);
-        }
-    }
+
 }
 }
