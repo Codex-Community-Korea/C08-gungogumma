@@ -111,6 +111,7 @@ public partial class Diorama {
             if(Button("[4] 연습 · 등대 항구",x,y+557,173))ResetStage(3);
             if(Button("[5] 연습 · 설산 협곡",x+179,y+557,173))ResetStage(4);
             if(Button(muted?"소리 켜기":"소리 끄기",x,y+612,119))ToggleMute();
+            Label("V 1.2   ·   두 도시",x+118,y+632,121,13,Mint,true);
             if(Button("종료",x+239,y+612,112))Application.Quit();
         }else if(Workshop){
             if(!shop){
