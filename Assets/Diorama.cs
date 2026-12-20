@@ -7,6 +7,7 @@ public partial class Diorama:MonoBehaviour {
     public Camera cam;
     public Core core;
     public bool won;
+    bool changingScene;
     public static int level;
     public static bool playing;
     public int mana=Balance.Mana;
@@ -41,6 +42,7 @@ public partial class Diorama:MonoBehaviour {
         stroke=gameObject.AddComponent<LineRenderer>();stroke.sharedMaterial=Art.Paint("FFC54A");
         stroke.startWidth=stroke.endWidth=.025f;stroke.enabled=false;
         Build();
+        InitRewards();
         if(level==1)ReadyFork();
         if(!playing)MenuView();
         if(preview)
@@ -138,11 +140,14 @@ public partial class Diorama:MonoBehaviour {
         RenderSettings.fogEndDistance=distance+(level==1?72:91);
     }
     public void ResetStage(int index,bool enter=true){
+        if(changingScene)return;
+        changingScene=true;
+        PlayerPrefs.Save();
         playing=enter;level=enter?index:(index>=5?0:index);Time.timeScale=1;
         SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
     }
     bool Pay(int amount){
-        if(Workshop)return true;
+        if(Workshop&&!Canal)return true;
         if(mana<amount){notice="마나가 부족합니다";expires=Time.time+1;return false;}
         mana-=amount;return true;
     }
@@ -159,6 +164,7 @@ public partial class Diorama:MonoBehaviour {
     }
     void OnApplicationFocus(bool active){if(!active&&sling&&!preview){CancelCast();if(Workshop)StopVolley();}}
     void Update(){
+        if(changingScene)return;
         if(!playing){
             MenuView();
             if(preview)return;
@@ -215,8 +221,8 @@ public partial class Diorama:MonoBehaviour {
         Vector2 d=now-press;
         if(mode==Mode.Wait){
             if(level>0&&Time.time-started>=Balance.Hold){
-                if((!Workshop && mana<Balance.Spear)||!Place(press)){
-                    notice=!Workshop && mana<Balance.Spear?"마나가 부족합니다":"평평한 곳을 길게 누르세요";expires=Time.time+1.3f;mode=Mode.Idle;return;
+                if(((!Workshop||Canal) && mana<Balance.Spear)||!Place(press)){
+                    notice=(!Workshop||Canal) && mana<Balance.Spear?"마나가 부족합니다":"평평한 곳을 길게 누르세요";expires=Time.time+1.3f;mode=Mode.Idle;return;
                 }
                 mode=Mode.Aim;
             }else if(d.magnitude>Balance.Tolerance)mode=Mode.Cut;
@@ -235,7 +241,7 @@ public partial class Diorama:MonoBehaviour {
         if(!held){
             if(mode==Mode.Aim){
                 if(sling.power>.01f && Pay(Balance.Spear))sling.Fire();else sling.Cancel();
-            }else if(mode==Mode.Cut && d.magnitude>Balance.Tolerance && (level==0||Pay(Balance.Cut)))Cut(press,now);
+            }else if(mode==Mode.Cut && d.magnitude>Balance.Tolerance)Cut(press,now);
             else if(mode==Mode.Wait&&level>0)Bomb(now);
             mode=Mode.Idle;stroke.enabled=false;
         }

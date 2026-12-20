@@ -21,6 +21,7 @@ public partial class Diorama {
         CancelCast();StopVolley();useSpells=!useSpells;heavyMode=false;mode=Mode.Cancelled;
     }
     void SelectMeteor(bool rain){
+        if(rain&&ranks[0]==0){ToggleShop();return;}
         CancelCast();StopVolley();mode=Mode.Idle;
         heavyMode=!rain&&!heavyMode;shower=rain;useSpells=false;
     }
@@ -68,13 +69,17 @@ public partial class Diorama {
         }
     }
     internal IEnumerator Rain(Vector3 a,Vector3 b){
+        if(ranks[0]==0||!Pay(RainCost))yield break;
         for(int i=0;i<5;i++){
             Vector3 p=(b-a).sqrMagnitude<1?a+Rad(i*72,i==4?0:5):Vector3.Lerp(a,b,i*.25f);
-            Launch(p,i==4,default);
+            FireMeteor(p,i==4,default);
             if(i!=4)yield return new WaitForSeconds(.105f);
         }
     }
     internal void Launch(Vector3 p,bool big,Vector3 push){
+        if(Pay(big?20:5))FireMeteor(p,big,push);
+    }
+    void FireMeteor(Vector3 p,bool big,Vector3 push){
         fired++;
         StartCoroutine(Flight(p,big,push));
     }
@@ -113,7 +118,7 @@ public partial class Diorama {
             scars.Enqueue(mark.gameObject);if(scars.Count>80)Destroy(scars.Dequeue());
         }
         StartCoroutine(FlashAt(p,big?4:1.7f));
-        var direct=big?6f:3f;int detail=0;
+        var direct=(big?6f:3f)*BlastScale;int detail=0;
         void Damage(Block b,Collider col){
             if(!b||!b.gameObject.activeSelf||b.suspended)return;
             Vector3 near=col.ClosestPoint(p);
@@ -121,14 +126,14 @@ public partial class Diorama {
             if(b!=main && range>direct && !b.falling)return;
             if(b!=main&&range>.5f&&Physics.Linecast(p+hit.normal*.21f,near,out var wall,1)&&wall.collider!=col&&wall.collider!=hit.collider)return;
             Vector3 dir=(col.bounds.center-p).normalized+push*1.9f+Vector3.up*.67f;
-            Vector3 force=dir*(big?8.5f:5.9f)*Clamp01(1-range/(big?15:8));
+            Vector3 force=dir*(big?8.5f:5.9f)*Clamp01(1-range/((big?15:8)*BlastScale));
             if(b.shard||range>direct){if(b.falling)b.Fall(force*b.mass,near);return;}
             if(b==stack||b==clockBody){TipStack(b,dir);return;}
             if(detail++<4)Shatter(b,p,force,big?5:3.5f);
             else if(!b.falling)CityFall(b,force);
         }
         if(main)Damage(main,hit.collider);
-        foreach(var col in Physics.OverlapSphere(p,big?14:7,1)){
+        foreach(var col in Physics.OverlapSphere(p,(big?14:7)*BlastScale,1)){
             if(col==hit.collider||!col.TryGetComponent<Block>(out var b))continue;
             Damage(b,col);
         }

@@ -89,6 +89,7 @@ public partial class Diorama {
     }
     public void Cut(Vector2 from,Vector2 to){
         if(Vector2.Distance(from,to)<Balance.Tolerance)return;
+        if(level!=0&&(!Workshop||Canal)&&mana<Balance.Cut){Tell("마나가 부족합니다");return;}
         var trace=new List<(Block,Vector3,int)>();
         var sliced=new HashSet<Block>();
         var touched=new HashSet<Block>();
@@ -136,14 +137,17 @@ public partial class Diorama {
                 detail.SetParent(plane.GetSide(detail.position)?upper.transform:lower.transform,true);
             }
             b.gameObject.SetActive(false);Destroy(b.gameObject);blocks.Remove(b);
-            splits++;sliced.Add(b);
+            b.CreditOnce();splits++;sliced.Add(b);
             if(Workshop && SplitCraft(b,upper,lower,plane))continue;
             if(tower) towerCuts.Add((upper,lower,course));
             else StartCoroutine(Release(upper,lower,b.wall,plane.normal,false));
         }
         if(towerCuts.Count>0 && !CheckWizardCut(hits,plane,towerCuts))
             foreach(var cut in towerCuts)StartCoroutine(Release(cut.upper,cut.lower,-1,plane.normal,true));
-        if(splits>0){TraceWaves(trace,sliced);Sound(cutSound,.84f);StartCoroutine(Thump(disturbed));}
+        if(splits>0){
+            if(level!=0)Pay(Balance.Cut);
+            cuts++;
+            TraceWaves(trace,sliced);Sound(cutSound,.84f);StartCoroutine(Thump(disturbed));}
     }
     IEnumerator Thump(HashSet<int> walls){
         yield return new WaitForSeconds(Balance.Freeze);
@@ -188,17 +192,29 @@ public partial class Diorama {
             if(Time.time<b.until)continue;
             Vector3 p=b.t.position;Destroy(b.t.gameObject);bombs.RemoveAt(i);Burst(p,"FFC54A",26);
             Sound(impactSound,1);
+            ExplodeAt(p,b.level);
+            if(Canal&&ranks[3]>0)StartCoroutine(Echo(p,b.level,ranks[3]));
+        }
+    }
+    IEnumerator Echo(Vector3 p,int tier,int count){
+        for(int i=0;i<count;i++){
+            yield return new WaitForSeconds(.28f);
+            var next=p+(i==0?1:-1)*Vector3.ProjectOnPlane(cam.transform.right,Vector3.up).normalized*(1+tier);
+            Burst(next,"FF903D",16);Sound(impactSound,.75f);
+            ExplodeAt(next,tier);
+        }
+    }
+    void ExplodeAt(Vector3 p,int tier){
             var walls=new HashSet<int>();
-            foreach(var c in Physics.OverlapSphere(p,1+b.level,1)){
+            foreach(var c in Physics.OverlapSphere(p,1+tier,1)){
                 var part=c.GetComponent<Block>();
                 if(part&&part.wall>=0)walls.Add(part.wall);
                 if(!part)continue;
-                float strength=1-Mathf.Clamp01(Vector3.Distance(p,c.ClosestPoint(p))/(1+b.level))*.52f;
-                Vector3 impulse=((c.bounds.center-p).normalized+Vector3.up*.33f)*(3+b.level*2)*strength;
-                Shatter(part,p,impulse,3+b.level);
+                float strength=1-Mathf.Clamp01(Vector3.Distance(p,c.ClosestPoint(p))/(1+tier))*.52f;
+                Vector3 impulse=((c.bounds.center-p).normalized+Vector3.up*.33f)*(3+tier*2)*strength;
+                Shatter(part,p,impulse,3+tier);
             }
             foreach(int id in walls)Settle(id);
-        }
     }
 }
 }

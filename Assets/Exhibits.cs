@@ -129,7 +129,8 @@ public partial class Diorama {
     }
     string ExhibitHelp(){
         if(!Canal)return "우클릭   회전·높이     /     휠   확대     /     가운데 버튼   이동     /     E   작동 시연     /     드래그   베기";
-        if(useSpells)return mode==Mode.Aim?$"발사각 {sling.pitch:F0}°    ·    휠로 각도 조절    ·    우클릭 취소":"클릭 폭탄   ·   드래그 베기   ·   길게 누른 뒤 당겨 투창   ·   Q 운석";
+        if(mana<5)return "마나 소진    ·    B 강화에서 마나 회복    /    R 도시 복원    ·    포인트와 강화 유지";
+        if(useSpells)return mode==Mode.Aim?$"발사각 {sling.pitch:F0}°    ·    휠로 각도 조절    ·    우클릭 취소":"클릭 폭탄 30  ·  강화 15  ·  드래그 베기 15  ·  길게 당겨 투창 20   ·   Q 운석";
         if(shower)return "유성우   /   드래그로 다섯 발의 경로를 정하세요";
         return Time.unscaledTime-entered<8?"황혼의 운하 도시     /     누른 채 이동해 연사    ·    Shift 대운석    ·    Alt 방향    ·    Q 마법    ·    R 복원":"";
     }
@@ -137,6 +138,11 @@ public partial class Diorama {
         if(Abs(cam.aspect-aspect)>.008f){aspect=cam.aspect;if(Canal&&distance>180)ShowAll();}
         if(!Canal){if(Input.GetKeyDown(KeyCode.E))RunModel();return false;}
         CityMotion();
+        if(Input.GetKeyDown(KeyCode.B)){ToggleShop();return true;}
+        if(shop){
+            if(Input.GetKeyDown(KeyCode.Escape))ToggleShop();
+            return true;
+        }
         if(Input.GetKeyDown(KeyCode.Q))SwitchTools();
         if(useSpells)return false;
         MeteorInput();return true;

@@ -72,6 +72,7 @@ public partial class Diorama {
             Knock(b,(drift+Vector3.up)*b.mass,bounds.center);return;
         }
         if(b==deck && crystal && crystal.TryGetComponent<FixedJoint>(out var fastener))Destroy(fastener);
+        b.CreditOnce();
         shattered++;
         b.falling=true;
         if(Canal)SupportLost(b,drift);

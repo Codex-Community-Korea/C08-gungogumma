@@ -35,6 +35,7 @@ public partial class Diorama {
     }
     void Win(){
         if(won)return;
+        FinishRewards();
         won=true;winTime=Time.unscaledTime;
         goal=core.transform.position;RevealGem();core.gameObject.SetActive(false);
         mode=Mode.Idle;stroke.enabled=false;sling.Cancel();

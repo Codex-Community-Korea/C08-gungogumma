@@ -2,6 +2,13 @@ using UnityEngine;
 namespace RuneSmash {
     public class Block : MonoBehaviour {
         public Block support;
+        internal bool bearing;
+        internal System.Action<Block> onBreakOnce;
+        internal void CreditOnce(){
+            var callback=onBreakOnce;
+            onBreakOnce=null;
+            callback?.Invoke(this);
+        }
         public Rigidbody body;
         public bool falling,shard;
         internal bool struck, retainingStone;
@@ -24,6 +31,7 @@ namespace RuneSmash {
         }
         public void Fall(Vector3 kick, Vector3 at){
             if(!body)body=gameObject.AddComponent<Rigidbody>();
+            CreditOnce();
             body.mass=mass;
             body.isKinematic=false;
             falling=true;

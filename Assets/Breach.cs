@@ -26,6 +26,7 @@ public partial class Diorama {
             if(!host||host.falling||!host.gameObject.activeSelf||old.outline==null||(old.center-center).sqrMagnitude>6.25f)continue;
             var pieces=Fieldstone.Bore(old.outline,center,slope*.27f,Balance.BoreRadius(power));
             if(pieces==null)continue;
+            host.CreditOnce();
             foreach(int k in old.joints.Keys)wall[k].joints.Remove(i);
             old.joints.Clear();
             if(pieces.Count==0){
