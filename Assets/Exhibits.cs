@@ -1,0 +1,145 @@
+using System.Collections;
+using UnityEngine;
+using static UnityEngine.Mathf;
+namespace RuneSmash {
+public partial class Diorama {
+    const int CityId=8;
+    bool Workshop=>level>=5;
+    bool Canal=>level==CityId;
+    string exhibitName=>level==5?"침묵의 등대":level==6?"살아남아야 하는 다리":"두 번의 일식";
+    internal Vector3 centreView;
+    internal float altitude;
+    internal bool gradeOnly;
+    Material atmosphere;
+    float entered,aspect,priorShadow;
+    UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset pipeline;
+    void SetExhibit(Light key){
+        craftPaint=new Material(Resources.Load<Shader>("Crafted"));
+        craftPaint.SetTexture("_Tooth",Art.Grain());
+        craftPaint.SetFloat("_Town",Canal?1:0);
+        if(!Canal){
+            atmosphere=new Material(Resources.Load<Shader>("Atmosphere"));
+            atmosphere.SetTexture("_Tooth",Art.Grain());atmosphere.SetFloat("_Dusk",level==7?1:0);
+            var sky=Make(transform,Globe(1,Stone,36),default,default,"Cloud vault");
+            var renderer=sky.GetComponent<MeshRenderer>();
+            renderer.sharedMaterial=atmosphere;renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+            sky.localScale=Vector3.one*160;
+        }
+        entered=Time.unscaledTime;
+        cam.farClipPlane=Canal?750:370;
+        key.transform.rotation=Q(Canal?37:45,level==6?39:-38,0);
+        key.color=level==6?new Color(1,.965f,.94f):level==7?new Color(1,.79f,.61f):new Color(1,.87f,.7f);
+        key.intensity=Canal?1.17f:1.05f;
+        key.shadowStrength=.85f;
+        RenderSettings.ambientMode=UnityEngine.Rendering.AmbientMode.Trilight;
+        RenderSettings.ambientSkyColor=level==7?new Color(.49f,.47f,.78f):new Color(.61f,.71f,.87f);
+        RenderSettings.ambientEquatorColor=new Color(.54f,.5f,.47f);
+        RenderSettings.ambientGroundColor=new Color(.39f,.31f,.29f);
+        RenderSettings.fogColor=cam.backgroundColor=level==7?new Color(.38f,.29f,.55f):Canal?new Color(.26f,.135f,.076f):new Color(.72f,.83f,.945f);
+        ShowAll();
+        if(Canal){
+            mana=0;meteors=new MeteorVisuals();
+            pipeline=UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline as UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset;
+            if(pipeline){priorShadow=pipeline.shadowDistance;pipeline.shadowDistance=distance+110;}
+        }
+    }
+    void ShowAll(){
+        yaw=level==5?14:0;altitude=Canal?50:level==5?19:level==6?21:16;
+        centreView=Canal?V(0,1,-5):V(0,level==6?9:8.4f,0);
+        cam.fieldOfView=Canal?32:39;aspect=cam.aspect;
+        distance=Canal?Max(206,34+93/(Tan(16*Deg2Rad)*aspect*.88f)):level==6?31:36;
+        FrameExhibit();
+    }
+    void FrameExhibit(){
+        var rot=Q(altitude,yaw,0);
+        cam.transform.SetPositionAndRotation(centreView-rot*Vector3.forward*distance,rot);
+        if(Canal && pipeline)pipeline.shadowDistance=Max(80,distance+Min(110,distance*.61f));
+        RenderSettings.fogStartDistance=distance+(Canal?83:12);
+        RenderSettings.fogEndDistance=distance+(Canal?210:85);
+    }
+    void ExhibitOrbit(Vector2 pos,bool held,float turn,float zoom){
+        if(held){yaw+=turn*3;altitude=Clamp(altitude-Input.GetAxisRaw("Mouse Y")*2.5f,Canal?13:4,76);}
+        if(zoom!=0){
+            float next=Clamp(distance*Pow(.86f,zoom),Canal?19:6,Canal?Max(310,220/cam.aspect):78);
+            if(zoom>0 && Physics.Raycast(cam.ScreenPointToRay(pos),out var hit,cam.farClipPlane,Canal?GroundMask:1))
+                centreView=Vector3.Lerp(centreView,hit.point,1-next/distance);
+            else if(zoom<0)centreView=Vector3.Lerp(centreView,Canal?V(0,1,-5):V(0,8.4f,0),1-distance/next);
+            distance=next;
+        }
+        if(Input.GetMouseButton(2)){
+            centreView-=(cam.transform.right*Input.GetAxisRaw("Mouse X")+Vector3.ProjectOnPlane(cam.transform.forward,Vector3.up).normalized*Input.GetAxisRaw("Mouse Y"))*distance*.012f;
+            centreView.x=Clamp(centreView.x,-90,90);centreView.z=Clamp(centreView.z,-50,50);
+        }
+        FrameExhibit();
+    }
+    void ExhibitLens(){
+        Shader.SetGlobalFloat("_LensEnabled",1);
+        Shader.SetGlobalVector("_ExhibitLens",new Vector4(1,gradeOnly?0:Canal?.32f:.57f,level==6?1:level==7?.62f:.1f,0));
+        var dir=Vector3.ProjectOnPlane(cam.transform.forward,Vector3.up).normalized;
+        Shader.SetGlobalVector("_LensPlane",new Vector4(dir.x,dir.z,Vector3.Dot(centreView,dir),Canal?Max(18,distance*.45f):24));
+        Shader.SetGlobalVector("_LensTarget",new Vector4(centreView.x,centreView.y,centreView.z,Canal?distance*.15f:11));
+        bool aiming=mode==Mode.Aim||sling.busy;
+        Vector3 a=aiming?sling.start:centreView;
+        Shader.SetGlobalVector("_LensLineA",new Vector4(a.x,a.y,a.z,aiming?5:0));
+        Shader.SetGlobalVector("_LensLineB",aiming?sling.forecast:centreView);
+    }
+    void BuildExhibit(){
+        if(Canal)BuildCanal();
+        else if(level==5)PendulumHarbor();
+        else if(level==6)SnowBridge();
+        else Observatory();
+    }
+    internal bool demo;
+    internal Transform specimen;
+    bool SplitCraft(Block original,Block upper,Block lower,Plane plane){
+        if(Canal){
+            if(original==stack || original==clockBody){
+                bool clock=original==clockBody;
+                if(clock)clockBody=upper;else stack=upper;
+                var tip=upper.GetComponent<Collider>().bounds.center;
+                var at=plane.ClosestPointOnPlane(tip);
+                at.x=tip.x;at.z=tip.z;
+                at.y=tip.y-plane.GetDistanceToPoint(tip)/Max(.15f,plane.normal.y);
+                Physics.IgnoreCollision(upper.GetComponent<Collider>(),lower.GetComponent<Collider>());
+                StartCoroutine(FellAfterCut(upper,plane.normal,at));
+                return true;
+            }
+            SupportLost(original,Vector3.down);
+        }else if(original.name=="Tension line"){
+            // Build both trimmed rope sleeves in the original local frame.
+            float h=original.GetComponent<MeshFilter>().sharedMesh.bounds.extents.y;
+            var up=original.transform.up;
+            float y=Clamp(-plane.GetDistanceToPoint(original.transform.position)/Vector3.Dot(plane.normal,up),-h,h);
+            if(h-y>.01f)Twine(Vector3.Dot(up,plane.normal)>0?upper.transform:lower.transform,up*y,up*h,.104f);
+            if(h+y>.01f)Twine(Vector3.Dot(up,plane.normal)>0?lower.transform:upper.transform,-up*h,up*y,.104f);
+            if(original==mooring){demo=true;ReleasePendulum();}
+            if(original==solarCord){demo=true;DropSun();}
+            if(level==6 && !demo)RunModel();
+        }
+        return false;
+    }
+    IEnumerator FellAfterCut(Block b,Vector3 normal,Vector3 at){
+        b.suspended=true;yield return new WaitForSeconds(Balance.Freeze);
+        if(b){b.suspended=false;TipStack(b,normal,at);}
+    }
+    void RunModel(){
+        if(demo||Canal)return;
+        demo=true;
+        StartCoroutine(level==5?SwingDemo():level==6?BridgeDemo():SunDemo());
+    }
+    string ExhibitHelp(){
+        if(!Canal)return "우클릭   회전·높이     /     휠   확대     /     가운데 버튼   이동     /     E   작동 시연     /     드래그   베기";
+        if(useSpells)return mode==Mode.Aim?$"발사각 {sling.pitch:F0}°    ·    휠로 각도 조절    ·    우클릭 취소":"클릭 폭탄   ·   드래그 베기   ·   길게 누른 뒤 당겨 투창   ·   Q 운석";
+        if(shower)return "유성우   /   드래그로 다섯 발의 경로를 정하세요";
+        return Time.unscaledTime-entered<8?"황혼의 운하 도시     /     누른 채 이동해 연사    ·    Shift 대운석    ·    Alt 방향    ·    Q 마법    ·    R 복원":"";
+    }
+    bool TickExhibit(){
+        if(Abs(cam.aspect-aspect)>.008f){aspect=cam.aspect;if(Canal&&distance>180)ShowAll();}
+        if(!Canal){if(Input.GetKeyDown(KeyCode.E))RunModel();return false;}
+        CityMotion();
+        if(Input.GetKeyDown(KeyCode.Q))SwitchTools();
+        if(useSpells)return false;
+        MeteorInput();return true;
+    }
+}
+}

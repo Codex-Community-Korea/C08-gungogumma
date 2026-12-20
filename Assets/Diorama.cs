@@ -29,6 +29,7 @@ public partial class Diorama:MonoBehaviour {
         light.shadowStrength=.69f;
         RenderSettings.ambientMode=UnityEngine.Rendering.AmbientMode.Flat;
         RenderSettings.ambientLight=new Color(.34f,.38f,.45f);
+        if(Workshop)SetExhibit(light);
         if(level==0)distance=64;
         if(level==2)distance=70;
         if(level==1)yaw=-6;
@@ -128,6 +129,7 @@ public partial class Diorama:MonoBehaviour {
         previewStep=3;ResetStage(2);
     }
     void Orbit(){
+        if(Workshop){FrameExhibit();return;}
         var rot=Quaternion.Euler(level==0?24:level==1?23:level==2?29:35,yaw,0);
         var focus=level==1?new Vector3(3.8f*Mathf.InverseLerp(142,85,distance),8.5f,0)
             :Vector3.up*(level==0?9.6f:level==2?5.8f:2.4f);
@@ -136,17 +138,18 @@ public partial class Diorama:MonoBehaviour {
         RenderSettings.fogEndDistance=distance+(level==1?72:91);
     }
     public void ResetStage(int index,bool enter=true){
-        playing=enter;level=index%5;Time.timeScale=1;
+        playing=enter;level=enter?index:(index>=5?0:index);Time.timeScale=1;
         SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
     }
     bool Pay(int amount){
+        if(Workshop)return true;
         if(mana<amount){notice="마나가 부족합니다";expires=Time.time+1;return false;}
         mana-=amount;return true;
     }
     public bool Place(Vector2 screen){
         var ray=cam.ScreenPointToRay(screen);
         if(!Physics.Raycast(ray,out var hit,cam.farClipPlane,1)||hit.normal.y<.55f||hit.collider.GetComponent<Roller>()||
-           Mathf.Abs(hit.point.x)>(level==1?62:Balance.Board/2)||Mathf.Abs(hit.point.z)>(level==1?34:Balance.Board/2))return false;
+           Mathf.Abs(hit.point.x)>(Canal?90:level==1?62:Balance.Board/2)||Mathf.Abs(hit.point.z)>(Canal?50:level==1?34:Balance.Board/2))return false;
         sling.Place(hit.point);return true;
     }
     public void CancelCast(){
@@ -154,11 +157,13 @@ public partial class Diorama:MonoBehaviour {
         sling.Cancel(); stroke.enabled=false;mode=Mode.Cancelled;
         notice="시전 취소"; expires=Time.time+.6f;
     }
-    void OnApplicationFocus(bool active){if(!active&&sling&&!preview)CancelCast();}
+    void OnApplicationFocus(bool active){if(!active&&sling&&!preview){CancelCast();if(Workshop)StopVolley();}}
     void Update(){
         if(!playing){
             MenuView();
             if(preview)return;
+            if(Input.GetKeyDown(KeyCode.C)){ResetStage(CityId);return;}
+            for(int k=0;k<3;k++)if(Input.GetKeyDown(KeyCode.F6+k)){ResetStage(5+k);return;}
             for(int i=0;i<5;i++)
                 if(Input.GetKeyDown((KeyCode)((int)KeyCode.Alpha1+i))){ResetStage(i);return;}
             if(Input.GetKeyDown(KeyCode.Return)||Input.GetKeyDown(KeyCode.Space))ResetStage(level);
@@ -175,7 +180,8 @@ public partial class Diorama:MonoBehaviour {
             return;
         }
         TickBombs();
-        UpdateGoal();
+        if(!Workshop)UpdateGoal();
+        else if(TickExhibit())return;
         if(preview)return;
         Pointer(Input.mousePosition,Input.GetMouseButtonDown(0),Input.GetMouseButton(0),
             Input.GetMouseButtonDown(1),Input.GetMouseButton(1),Input.GetKeyDown(KeyCode.Escape),
@@ -198,8 +204,9 @@ public partial class Diorama:MonoBehaviour {
             mode=Mode.Cancelled;return;
         }
         if(mode==Mode.Idle){
-            if(rightHeld){yaw+=turn*4;Orbit();return;}
-            distance=Mathf.Clamp(distance-zoom*(level==1?3.5f:2),25,level==1?210:108);Orbit();
+            if(Workshop){ExhibitOrbit(now,rightHeld,turn,zoom);if(rightHeld)return;}
+            else if(rightHeld){yaw+=turn*4;Orbit();return;}
+            if(!Workshop){distance=Mathf.Clamp(distance-zoom*(level==1?3.5f:2),25,level==1?210:108);Orbit();}
             if(level==1 && !sling.busy && !sling.rig.gameObject.activeSelf && mana>=Balance.Spear)ReadyFork();
             if(down&&!sling.busy&&!OverButtons(now)){press=now;started=Time.time;mode=Mode.Wait;
                 if(level==1 && mana>=Balance.Spear && OnFork(now))mode=Mode.Aim;}
@@ -208,8 +215,8 @@ public partial class Diorama:MonoBehaviour {
         Vector2 d=now-press;
         if(mode==Mode.Wait){
             if(level>0&&Time.time-started>=Balance.Hold){
-                if(mana<Balance.Spear||!Place(press)){
-                    notice=mana<Balance.Spear?"마나가 부족합니다":"평평한 곳을 길게 누르세요";expires=Time.time+1.3f;mode=Mode.Idle;return;
+                if((!Workshop && mana<Balance.Spear)||!Place(press)){
+                    notice=!Workshop && mana<Balance.Spear?"마나가 부족합니다":"평평한 곳을 길게 누르세요";expires=Time.time+1.3f;mode=Mode.Idle;return;
                 }
                 mode=Mode.Aim;
             }else if(d.magnitude>Balance.Tolerance)mode=Mode.Cut;

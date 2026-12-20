@@ -60,6 +60,7 @@ public partial class Diorama {
         // A centre-of-mass impulse gives both halves the same departure speed.
         var impulse=normal*(Balance.SplitSpeed*half.mass);
         if(wall>=0 || tower)half.Fall(impulse,col.bounds.center);
+        else if(Canal)CityFall(half,normal*Balance.SplitSpeed);
         else Knock(half,impulse,col.bounds.center);
     }
     IEnumerator Release(Block upper,Block lower,int wall,Vector3 normal,bool tower){
@@ -120,10 +121,23 @@ public partial class Diorama {
                 child.support=plane.GetSide(child.transform.position)?upper:lower;
             for(int i=b.transform.childCount-1;i>=0;i--){
                 var detail=b.transform.GetChild(i);
+                if(Workshop && detail.name=="Fittings"){
+                    var mesh=detail.GetComponent<MeshFilter>().sharedMesh;
+                    void KeepTrim(Block owner,Plane side){
+                        var skin=Section.Clip(mesh,detail.localToWorldMatrix,owner.transform.position,side,true);
+                        if(!skin)return;
+                        fittings.Add(skin);
+                        Make(owner.transform,skin,default,default,"Fittings");
+                    }
+                    KeepTrim(upper,plane);KeepTrim(lower,plane.flipped);
+                    continue;
+                }
+                if(Workshop && b.name=="Tension line" && detail.name=="Detail")continue;
                 detail.SetParent(plane.GetSide(detail.position)?upper.transform:lower.transform,true);
             }
             b.gameObject.SetActive(false);Destroy(b.gameObject);blocks.Remove(b);
             splits++;sliced.Add(b);
+            if(Workshop && SplitCraft(b,upper,lower,plane))continue;
             if(tower) towerCuts.Add((upper,lower,course));
             else StartCoroutine(Release(upper,lower,b.wall,plane.normal,false));
         }

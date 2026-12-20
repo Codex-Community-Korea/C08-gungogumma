@@ -65,6 +65,7 @@ public partial class Diorama {
         }
         bool gateDebris=b==barricade || b==screenWall;
         int count=gateDebris?23:b.wall>=0?2:Mathf.Clamp(Mathf.CeilToInt(bounds.size.magnitude*1.55f),3,12);
+        if(Canal)count=Mathf.Min(4,count);
         var chunks=Crack(b,point,count);
         if(chunks.Count<2){
             foreach(var chunk in chunks)Destroy(chunk);
@@ -73,6 +74,7 @@ public partial class Diorama {
         if(b==deck && crystal && crystal.TryGetComponent<FixedJoint>(out var fastener))Destroy(fastener);
         shattered++;
         b.falling=true;
+        if(Canal)SupportLost(b,drift);
         var outside=b.GetComponent<Renderer>().sharedMaterial;
         var inside=Art.Paint(b.wall>=0?"C0A383":level==4?"CA9A77":"E2AB68");
         var shards=new List<Block>(chunks.Count);
@@ -83,7 +85,11 @@ public partial class Diorama {
             mesh.vertices=points;mesh.RecalculateBounds();
             var g=new GameObject("Debris");g.transform.SetParent(transform);g.transform.position=center;
             g.AddComponent<MeshFilter>().sharedMesh=mesh;
-            g.AddComponent<MeshRenderer>().sharedMaterials=new[]{outside,inside};
+            var fragment=g.AddComponent<MeshRenderer>();
+            fragment.sharedMaterials=new[]{outside,inside};
+            // Keep collision and shading on small rubble, without another sun pass per fragment.
+            if(Canal&&mesh.bounds.size.sqrMagnitude<24)
+                fragment.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
             var col=g.AddComponent<MeshCollider>();col.sharedMesh=mesh;col.convex=true;
             var part=g.AddComponent<Block>();part.shard=true;
             part.mass=Mathf.Max(.045f,b.mass/chunks.Count);
@@ -97,6 +103,7 @@ public partial class Diorama {
                 StartCoroutine(ShedGate(part,col));
             }
             part.Fall(speed*part.mass,center);
+            if(Canal && part.mass>.85f)Track(part);
             if(b.retainingStone)ClearRollPath(col);
             part.body.angularVelocity=Random.onUnitSphere*Random.Range(3f,7f);
             shards.Add(part);debrisCount++;
@@ -105,6 +112,7 @@ public partial class Diorama {
             var detail=b.transform.GetChild(i);
             // Short trim moves with its shard. Long beams must not span the new crack.
             var scale=detail.lossyScale;
+            if(Workshop && detail.name=="Fittings")continue;
             if(detail.name!="Charge" && Mathf.Max(scale.x,scale.y,scale.z)>1.85f)continue;
             var nearest=shards[0];
             foreach(var p in shards)

@@ -16,6 +16,7 @@ public partial class Diorama {
         muted=PlayerPrefs.GetInt("mute",0)!=0;
     }
     void OnDestroy(){
+        ClearCraft();
         if(toll)Destroy(toll);
         if(aura)Destroy(aura);
         if(dustPaint)Destroy(dustPaint);

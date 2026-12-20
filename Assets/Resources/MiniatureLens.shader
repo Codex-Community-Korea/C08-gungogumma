@@ -14,6 +14,7 @@ Shader "RuneSmash/MiniatureLens" {
         float4 _LensTarget; // world centre of the active subject, protected radius
         float4 _LensLineA, _LensLineB;
         float _LensEnabled;
+        float4 _ExhibitLens;
         half3 Scene(float2 uv){return SAMPLE_TEXTURE2D_X(_BlitTexture,sampler_LinearClamp,uv).rgb;}
         half4 Frag(Varyings input):SV_Target {
             float2 uv=input.texcoord;
@@ -36,6 +37,7 @@ Shader "RuneSmash/MiniatureLens" {
                 float off=length(pos-_LensLineA.xyz-axis*along);
                 coc*=smoothstep(_LensLineA.w,_LensLineA.w+3,off);
             }
+            if(_ExhibitLens.x>.5)coc*=_ExhibitLens.y;
             // Sample the aperture with a golden-angle spiral. Bright windows retain more weight.
             float3 col=original;
             float total=1;
@@ -53,6 +55,11 @@ Shader "RuneSmash/MiniatureLens" {
             }
             // Warm practical lights, cool black floor, subdued vegetation and a soft shoulder.
             float2 corner=uv*2-1;
+            if(_ExhibitLens.x>.5){
+                col=(col-.4)*1.085+.40;
+                col*=lerp(float3(1.04,.995,.92),float3(.97,1,1.038),_ExhibitLens.z);
+                return half4(col*(1-.105*dot(corner,corner)),1);
+            }
             float shade=1-.235*dot(corner,corner);
             float green=saturate((col.g-col.r)*2.3);
             col=lerp(col,dot(col,float3(.25,.64,.11)).xxx,green*.29);

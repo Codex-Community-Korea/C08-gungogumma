@@ -6,6 +6,8 @@ public partial class Diorama {
     void OnEnable(){RenderPipelineManager.beginCameraRendering+=Focus;}
     void OnDisable(){RenderPipelineManager.beginCameraRendering-=Focus;}
     void Focus(ScriptableRenderContext context,Camera camera){
+        Shader.SetGlobalVector("_ExhibitLens",Vector4.zero);
+        if(camera==cam && Workshop && !bypassLens){ExhibitLens();return;}
         if(camera!=cam || !core || bypassLens){
             Shader.SetGlobalFloat("_LensEnabled",0);
             return;

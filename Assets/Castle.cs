@@ -18,6 +18,11 @@ public partial class Diorama {
         blocks.Add(b);return b;
     }
     void Build(){
+        if(Workshop){
+            BuildExhibit();
+            Physics.SyncTransforms();
+            return;
+        }
         stage=JsonUtility.FromJson<Layout>(Resources.Load<TextAsset>("Towers").text).stages[level];
         Surroundings();
         if(level==0)TowerSquare();

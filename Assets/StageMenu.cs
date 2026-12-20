@@ -12,6 +12,7 @@ public partial class Diorama {
         cam.transform.SetPositionAndRotation(Vector3.up*(level==0?9.6f:3)-q*Vector3.forward*65-q*Vector3.right*10,q);
     }
     bool OverButtons(Vector2 point){
+        if(Workshop)return point.y>Screen.height-72*Unit || point.y<58*Unit;
         return point.x>Screen.width-302*Unit && point.y>Screen.height-69*Unit;
     }
     void OnGUI(){
@@ -43,7 +44,8 @@ public partial class Diorama {
             Label("R U N E    /    S M A S H     3 D",x,y+24,360,16,Gold,false,true);
             Label("룬 스매시",x-4,y+85,367,56,Cream,false,true);
             Label("성채를 무너뜨려 코어를 깨세요.",x,y+148,365,19,Cream);
-            Label("스테이지 선택",x,y+225,335,17,Mint,false,true);
+            if(Button("[C]  자유 파괴    ·    황혼의 운하 도시",x,y+170,352,true))ResetStage(CityId);
+            Label("스테이지 선택",x,y+235,335,17,Mint,false,true);
             for(int i=0;i<3;i++){
                 var r=new Rect(x,y+259+101*i,352,87);
                 bool on=r.Contains(cursor);
@@ -59,9 +61,29 @@ public partial class Diorama {
             if(Button("[5]  설산 협곡",x+179,y+557,173))ResetStage(4);
             if(Button(muted?"소리 켜기":"소리 끄기",x,y+612,119))ToggleMute();
             if(Button("종료",x+239,y+612,112))Application.Quit();
+        }else if(Workshop){
+            if(Button("메뉴 M",w-94,14,80))ResetStage(0,false);
+            if(Button("복원 R",w-185,14,84))ResetStage(level);
+            if(Button("전체 보기",w-286,14,94))ShowAll();
+            if(Button(muted?"소리 켜기":"소리 끄기",w-387,14,94))ToggleMute();
+            if(Canal){
+                if(Button(useSpells?"기본 마법 Q":"운석 Q",14,14,134,true))SwitchTools();
+                if(Button("대운석",155,14,96,heavyMode))SelectMeteor(false);
+                if(Button("유성우",258,14,96,shower))SelectMeteor(true);
+            }else{
+                Panel(new Rect(14,14,272,42),Ink);
+                Label("모형    /    "+exhibitName,28,34,250,17,Gold,true,true);
+                if(Button("장치 시연   E",296,14,152,true))RunModel();
+            }
+            string help=ExhibitHelp();
+            if(help!=""){
+                Panel(new Rect(w/2-430,h-54,860,41),Ink);
+                Label(help,w/2-425,h-34,850,16,Cream,true);
+            }
         }else if(won){
             if(Time.unscaledTime-winTime>1){
                 Panel(new Rect(w/2-214,h-165,428,141),Ink);
+                if(level==2 && Button("자유 파괴   ·   황혼의 운하 도시",w/2-194,h-216,388))ResetStage(CityId);
                 Label("코어 파괴 성공",w/2-209,h-128,418,26,Gold,true,true);
                 if(Button("메뉴",w/2-194,h-91,89))ResetStage(level,false);
                 if(Button("재시작",w/2-97,h-91,99))ResetStage(level);

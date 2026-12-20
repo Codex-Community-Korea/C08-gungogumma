@@ -8,6 +8,7 @@ namespace RuneSmash {
         internal float breakAt=float.PositiveInfinity;
         internal Vector3 contact;
         void OnCollisionEnter(Collision collision){
+            if(contactListener!=null && collision.contactCount>0)contactListener(collision.collider.GetComponent<Block>(),collision.GetContact(0).point,collision.relativeVelocity);
             if(!falling || shard || wall>=0 || collision.contactCount==0 || struck)return;
             if(collision.relativeVelocity.sqrMagnitude<13 || collision.impulse.magnitude<mass*1.2f)return;
             contact=collision.GetContact(0).point;
@@ -15,6 +16,7 @@ namespace RuneSmash {
         }
         public int wall=-1, cell=-1;
         public bool suspended;
+        internal System.Action<Block,Vector3,Vector3> contactListener;
         public float mass;
         void OnDestroy(){
             var filter=GetComponent<MeshFilter>();

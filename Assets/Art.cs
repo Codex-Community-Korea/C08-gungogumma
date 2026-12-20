@@ -8,7 +8,7 @@ namespace RuneSmash
         static readonly Dictionary<string,Material> colors = new Dictionary<string,Material>();
         static Texture2D grain;
         // One repeatable mipmapped atlas. Four independently tileable scales of value noise.
-        static Texture2D Grain(){
+        internal static Texture2D Grain(){
             if(grain)return grain;
             const int N=256;
             var values=new Color[N*N];

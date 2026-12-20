@@ -143,7 +143,10 @@ public partial class Diorama {
         body.angularVelocity=Vector3.Cross(Vector3.up,outwardNormal).normalized*1.34f;
         body.linearVelocity=outwardNormal*Balance.SplitSpeed;
         var tick=new WaitForFixedUpdate();
+        float incomingY=0;
         while(!impact.landed){
+            // Capture the socket's approach before the solver brakes the whole tower.
+            incomingY=body.GetPointVelocity(crystal.position).y;
             yield return tick;
             // A house can be crushed on the way down, but cannot break the tower in midair.
             foreach(var b in impact.obstacles)
@@ -171,6 +174,10 @@ public partial class Diorama {
                 var v=velocity+Vector3.Cross(spin,at-centre);
                 var radial=Vector3.ProjectOnPlane(at-pivot.position,pivot.up).normalized;
                 v+=((at-impact.point).normalized+Vector3.up*.35f+radial*.85f)*kick;
+                // Preserve some of the tip's downward momentum when the shock reaches
+                // the socket. The gem is still fastened and needs a real contact to break.
+                if(part==deck && incomingY<0)
+                    v.y=Mathf.Min(v.y,Mathf.Max(-12f,incomingY*.68f));
                 part.transform.SetParent(transform,true);
                 part.suspended=false;
                 foreach(var fixedStone in stump)if(fixedStone)Physics.IgnoreCollision(col,fixedStone,false);

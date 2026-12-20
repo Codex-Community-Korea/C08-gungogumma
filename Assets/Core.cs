@@ -2,6 +2,11 @@ using UnityEngine;
 namespace RuneSmash {
     public class Core:MonoBehaviour{
         public System.Action onBreak;
+        // A mounted jewel may already touch the plaza when it becomes dynamic.
+        // Check each solver impulse independently, without adding up resting pressure.
+        void OnCollisionStay(Collision collision){
+            if(Diorama.level==0)OnCollisionEnter(collision);
+        }
         void OnCollisionEnter(Collision collision){
             if(collision.impulse.magnitude>=Balance.Threshold)onBreak?.Invoke();
         }
