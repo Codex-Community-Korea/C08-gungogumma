@@ -6,7 +6,7 @@ public partial class Diorama {
     // L-shaped quay. There is a direct shooting lane to the west lookout
     // across the forecourt and a completely open approach from the docks.
     void Harbor(){
-        Decor("Lagoon",Cube,Vector3.down*.29f,new Vector3(Balance.Board,.30f,Balance.Board),"158AA3",true);
+        Decor("Lagoon",Cube,Vector3.down*.29f,new Vector3(Field,.30f,Field),"158AA3",true);
         void Quay(float x,float z,float w,float d){
             Decor("Quay",Cube,new Vector3(x,-.18f,z),new Vector3(w,.36f,d),"D5B37C",true);
             Prop("Coping",x,.016f,z-d/2+.23f,w,.035f,.46f,"FFE1A3");

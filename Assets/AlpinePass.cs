@@ -4,13 +4,13 @@ using static UnityEngine.PrimitiveType;
 namespace RuneSmash {
 public partial class Diorama {
     void AlpinePass(){
-        Decor("Ice",Cube,Vector3.down*.33f,new Vector3(Balance.Board,.22f,Balance.Board),"357DA1",true);
+        Decor("Ice",Cube,Vector3.down*.33f,new Vector3(Field,.22f,Field),"357DA1",true);
         for(int i=0;i<78;i++){
             float x=-2.45f+(i*17%25)*.2f;
             Prop("Current",x,-.2f,-30+i*13%61,.14f,.04f,.89f+i%4*.39f,i%2==0?"62C3D6":"8ED9E3");
         }
         foreach(int s in new[]{-1,1}){
-            Decor("Snow bank",Cube,new Vector3(17.05f*s,-.21f,0),new Vector3(27.9f,.42f,Balance.Board),"D8EAF2",true);
+            Decor("Snow bank",Cube,new Vector3((Field*.25f+1.55f)*s,-.21f,0),new Vector3(Field*.5f-3.1f,.42f,Field),"D8EAF2",true);
             for(int i=0;i<25;i++){
                 float edge=2.96f+.48f*Mathf.Sin(i*2.4f);
                 Prop("Ice shelf",s*edge,-.12f,-29.5f+i*2.42f,1.63f,.22f,2.55f,i%3==0?"AACDDD":"E1F6FF").Rotate(0,i*13%25,0);

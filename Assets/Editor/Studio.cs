@@ -30,6 +30,11 @@ public static class Studio
         PlayerSettings.defaultScreenHeight=900;
         PlayerSettings.runInBackground=true;
         var scene=EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);
+        // Keep the linear fog shader variant when Unity strips unused player variants.
+        RenderSettings.fog=true;
+        RenderSettings.fogMode=FogMode.Linear;
+        RenderSettings.fogStartDistance=86;
+        RenderSettings.fogEndDistance=182;
         var entry = new GameObject("Rune Smash");
         var type = System.Type.GetType("RuneSmash.Diorama, Assembly-CSharp");
         if(type!=null)entry.AddComponent(type);

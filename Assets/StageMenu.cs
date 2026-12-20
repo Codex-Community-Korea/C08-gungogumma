@@ -4,17 +4,18 @@ public partial class Diorama {
     static readonly Color Gold=new Color(1,.8f,.37f), Cream=new Color(1,.97f,.85f),
         Ink=new Color(.045f,.095f,.15f,.96f), Mint=new Color(.35f,.96f,.86f);
     static Font korean;
-    static readonly string[] Captions={"누각 발코니   /   베기 무제한","투창 연습   /   금빛 기둥","두 탑 사이 다리   /   마나 100"};
-    static readonly string[] Names={"바람의 성문","바람 언덕","설산 협곡"};
+    static readonly string[] Captions={"탑 쓰러뜨리기   /   베기 무제한","투창 연습   /   금빛 기둥","낙석과 성문   /   마나 100"};
+    static readonly string[] Names={"마법사의 탑","바람 언덕","바위 고개"};
     float Unit=>Mathf.Min(Screen.width/1280f,Screen.height/760f);
     void MenuView(){
-        var q=Quaternion.Euler(31,26+Mathf.Sin(Time.unscaledTime*.18f)*10,0);
-        cam.transform.SetPositionAndRotation(Vector3.up*3-q*Vector3.forward*65-q*Vector3.right*10,q);
+        var q=Quaternion.Euler(level==0?24:31,26+Mathf.Sin(Time.unscaledTime*.18f)*10,0);
+        cam.transform.SetPositionAndRotation(Vector3.up*(level==0?9.6f:3)-q*Vector3.forward*65-q*Vector3.right*10,q);
     }
     bool OverButtons(Vector2 point){
         return point.x>Screen.width-302*Unit && point.y>Screen.height-69*Unit;
     }
     void OnGUI(){
+        if(preview && (Event.current.isMouse || Event.current.isKey || Event.current.type==EventType.ScrollWheel))return;
         if(!korean)korean=Font.CreateDynamicFontFromOSFont(new[]{"Malgun Gothic","맑은 고딕","Arial"},28);
         float u=Unit, w=Screen.width/u,h=Screen.height/u;
         var old=GUI.matrix;
@@ -54,7 +55,8 @@ public partial class Diorama {
                 Label(Captions[i],x+85,r.y+58,260,15,on?Ink:new Color(.76f,.83f,.86f));
                 if(GUI.Button(r,GUIContent.none,GUIStyle.none))ResetStage(i);
             }
-            if(Button("자유 연습장   ·   등대 항구    [4]",x,y+557,352))ResetStage(3);
+            if(Button("[4]  등대 항구",x,y+557,173))ResetStage(3);
+            if(Button("[5]  설산 협곡",x+179,y+557,173))ResetStage(4);
             if(Button(muted?"소리 켜기":"소리 끄기",x,y+612,119))ToggleMute();
             if(Button("종료",x+239,y+612,112))Application.Quit();
         }else if(won){
@@ -67,7 +69,7 @@ public partial class Diorama {
             }
         }else{
             Panel(new Rect(22,18,258,83),Ink);
-            Label(level==3?"연습    등대 항구":$"0{level+1}    {stage.name}",37,42,230,20,Cream,false,true);
+            Label(level>=3?"연습    "+stage.name:$"0{level+1}    {stage.name}",37,42,230,20,Cream,false,true);
             Label(level==0?"베기 무제한":$"마나   {mana} / 100",37,74,230,16,Mint);
             Panel(new Rect(37,90,222*(level==0?1:mana/100f),3),Mint);
             if(Button(muted?"소리 켜기":"소리 끄기",w-292,18,91))ToggleMute();
@@ -89,9 +91,11 @@ public partial class Diorama {
                 Label("W / S",x+33,y+108,76,13,Cream,true);
             }
             string controls=mode==Mode.Aim?$"휠 또는 W / S   각도 조절      ·      위력 {sling.power:P0}      ·      놓아서 발사 20      ·      우클릭 취소":
-                level==0?"드래그로 베기     ·     우클릭 회전 / 시전 취소     ·     휠 확대":"드래그  베기 15     ·     길게 눌러 새총 20 (휠로 각도)     ·     클릭  폭탄 30     ·     우클릭  회전 / 취소";
+                level==0?(toppling?"탑이 무너집니다    ·    코어가 떨어지는 곳을 지켜보세요":"탑 아래 금빛 띠 사이를 가로로 드래그하세요     ·     우클릭 회전 / 취소     ·     휠 확대"):"드래그  베기 15     ·     길게 눌러 새총 20 (휠로 각도)     ·     클릭  폭탄 30     ·     우클릭  회전 / 취소";
+            if(level==2 && mode==Mode.Idle)
+                controls="보라색 룬 클릭  폭탄 30    ·    바위를 굴려 성문 옆 나무 받침을 부수세요";
             if(level==1 && mode==Mode.Idle && !sling.busy && mana>=Balance.Spear)
-                controls="오른쪽 언덕의 새총을 잡고 당기세요    ·    금빛 기둥을 조준하세요    ·    휠로 각도 조절";
+                controls="오른쪽 새총을 오른쪽으로 당기세요    ·    금빛 기둥에 십자선 맞추기    ·    휠로 각도 조절";
             Panel(new Rect(w/2-406,h-66,812,48),Ink);
             Label(controls,w/2-401,h-43,802,17,Cream,true);
             if(Time.time<expires){

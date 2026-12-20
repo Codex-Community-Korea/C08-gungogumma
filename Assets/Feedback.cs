@@ -16,6 +16,10 @@ public partial class Diorama {
         muted=PlayerPrefs.GetInt("mute",0)!=0;
     }
     void OnDestroy(){
+        if(aura)Destroy(aura);
+        if(shellPaint)Destroy(shellPaint);
+        if(firePaint)Destroy(firePaint);
+        if(crystalMesh)Destroy(crystalMesh);
         if(hillMesh)Destroy(hillMesh);
         if(cutSound)Destroy(cutSound);
         if(impactSound)Destroy(impactSound);
@@ -42,29 +46,6 @@ public partial class Diorama {
     void Sound(AudioClip clip,float volume){
         if(!muted && clip) speaker.PlayOneShot(clip,volume);
     }
-    IEnumerator CoreGlimmer(){
-        var glints=new Transform[5];
-        for(int i=0;i<glints.Length;i++){
-            var pivot=glints[i]=new GameObject("Glimmer").transform;
-            pivot.SetParent(transform);
-            string tint=i%2==0?"FFF6A1":"4DFFED";
-            Art.Part(pivot,"Flash",PrimitiveType.Sphere,tint).localScale=new Vector3(.095f,.54f,.085f);
-            Art.Part(pivot,"Flash",PrimitiveType.Sphere,tint).localScale=new Vector3(.4f,.083f,.085f);
-        }
-        while(core && !won){
-            for(int i=0;i<glints.Length;i++){
-                float t=Time.time*1.42f+i*.4f;
-                float a=Time.time*.83f+i*2.4f;
-                var p=glints[i];
-                p.rotation=cam.transform.rotation*Quaternion.Euler(0,0,12*Mathf.Sin(t*3));
-                p.position=core.transform.position+cam.transform.rotation*
-                    new Vector3(.68f*Mathf.Cos(a),.69f*Mathf.Sin(a)+.12f,-.14f);
-                p.localScale=Vector3.one*Mathf.Pow(Mathf.Abs(Mathf.Sin(t*Mathf.PI)),5)*1.3f;
-            }
-            yield return null;
-        }
-        foreach(var glint in glints)Destroy(glint.gameObject);
-    }
     IEnumerator Puncture(Vector3 entry,Vector3 exit,Vector3 axis,float power){
         var flash=Art.Part(transform,"Flash",PrimitiveType.Sphere,"FFF6A1");
         flash.position=entry-axis*.045f;
@@ -81,7 +62,7 @@ public partial class Diorama {
         }
         var chips=new Transform[30];
         var jets=new Vector3[chips.Length];
-        var grain=level==3?"B3D3CF":level==2?"CDAEAB":"FAD699";
+        var grain=level==3?"B3D3CF":level==4?"CDAEAB":"FAD699";
         for(int i=0;i<6;i++){
             Vector3 side=rays[i*4];
             var stone=Art.Part(transform,"Spall",PrimitiveType.Cube,grain,true);
@@ -116,7 +97,7 @@ public partial class Diorama {
         Destroy(flash.gameObject);
         foreach(var chip in chips)Destroy(chip.gameObject);
     }
-    IEnumerator SlashLight(Block upper,Mesh mesh,Vector3 direction){
+    IEnumerator SlashLight(Block upper,Mesh mesh,Vector3 direction,Vector3 face){
         Vector3[] pts=mesh.vertices;
         float lo=float.PositiveInfinity,hi=float.NegativeInfinity;
         Vector3 from=Vector3.zero,to=Vector3.zero;
@@ -145,11 +126,12 @@ public partial class Diorama {
             Art.Join(edge,from+toward*.11f,end+toward*.11f,.085f*shrink);
             for(int j=0;j<sparks.Length;j++){
                 float f=(j+.5f)/sparks.Length;
-                Vector3 d=direction*(.6f+f*2)+Vector3.up*(j%2==0?1:-1)*(.3f+f);
+                Vector3 d=direction*(.38f+f)+face*(j%2==0?1:-1)*(1.2f+f);
+                float burst=Mathf.Clamp01((elapsed-Balance.Freeze)/.2f);
                 var p=sparks[j];
-                p.position=Vector3.Lerp(from,to,f)+d*t-Vector3.up*t*t*.56f;
+                p.position=Vector3.Lerp(from,to,f)+d*burst-Vector3.up*burst*burst*.28f;
                 p.rotation=Quaternion.LookRotation(d);
-                p.localScale=new Vector3(.055f,.055f,.38f)*shrink;
+                p.localScale=new Vector3(.081f,.081f,.56f)*(1-burst);
             }
             yield return null;
         }

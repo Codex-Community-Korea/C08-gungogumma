@@ -4,7 +4,7 @@ namespace RuneSmash {
         public Block support;
         public Rigidbody body;
         public bool falling,shard;
-        internal bool struck;
+        internal bool struck, retainingStone;
         internal float breakAt=float.PositiveInfinity;
         internal Vector3 contact;
         void OnCollisionEnter(Collision collision){

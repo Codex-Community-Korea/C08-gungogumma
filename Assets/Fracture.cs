@@ -72,7 +72,7 @@ public partial class Diorama {
         shattered++;
         b.falling=true;
         var outside=b.GetComponent<Renderer>().sharedMaterial;
-        var inside=Art.Paint(b.wall>=0?"C0A383":level==2?"CA9A77":"E2AB68");
+        var inside=Art.Paint(b.wall>=0?"C0A383":level==4?"CA9A77":"E2AB68");
         var shards=new List<Block>(chunks.Count);
         foreach(var mesh in chunks){
             var center=mesh.bounds.center;
@@ -89,6 +89,7 @@ public partial class Diorama {
             Vector3 away=(center-point).normalized;
             Vector3 speed=inherited*.6f+drift+(outward*.75f+away*.35f+Vector3.up*.31f)*scatter;
             part.Fall(speed*part.mass,center);
+            if(b.retainingStone)ClearRollPath(col);
             part.body.angularVelocity=Random.onUnitSphere*Random.Range(3f,7f);
             shards.Add(part);debrisCount++;
         }

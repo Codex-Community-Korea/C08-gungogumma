@@ -17,10 +17,11 @@ public partial class Diorama:MonoBehaviour {
     Mode mode;
     LineRenderer stroke;
     Vector3 goal;
+    static readonly bool preview=!Application.isEditor && System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-runePreview")>=0;
     public void Start(){
         Time.timeScale=1;QualitySettings.vSyncCount=0;Application.targetFrameRate=90;
         cam=new GameObject("Orbit").AddComponent<Camera>();cam.tag="MainCamera";
-        cam.fieldOfView=39;cam.nearClipPlane=.12f;cam.farClipPlane=180;
+        cam.fieldOfView=39;cam.nearClipPlane=.12f;cam.farClipPlane=level==1?450:295;
         cam.clearFlags=CameraClearFlags.SolidColor;cam.backgroundColor=new Color(.29f,.2f,.19f);
         var light=new GameObject("Afternoon").AddComponent<Light>();
         light.type=LightType.Directional;light.transform.rotation=Quaternion.Euler(49,-36,0);
@@ -28,7 +29,9 @@ public partial class Diorama:MonoBehaviour {
         light.shadowStrength=.69f;
         RenderSettings.ambientMode=UnityEngine.Rendering.AmbientMode.Flat;
         RenderSettings.ambientLight=new Color(.34f,.38f,.45f);
-        if(level==1)distance=Mathf.Clamp(32/(cam.aspect*.354f)+17,66,97);
+        if(level==0)distance=64;
+        if(level==2)distance=70;
+        if(level==1)distance=Mathf.Clamp(35/(cam.aspect*.354f)+17,75,154);
         Orbit();
         sling=gameObject.AddComponent<Sling>();sling.Setup(cam);
         sling.onImpact=SpearHit;
@@ -38,7 +41,7 @@ public partial class Diorama:MonoBehaviour {
         Build();
         if(level==1)ReadyFork();
         if(!playing)MenuView();
-        if(!Application.isEditor && System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-runePreview")>=0)
+        if(preview)
             StartCoroutine(PreviewFrames());
     }
     // Optional build check, no input automation or capture outside this game.
@@ -48,25 +51,17 @@ public partial class Diorama:MonoBehaviour {
         if(previewStep==0){
             yield return new WaitForSecondsRealtime(3f);
             Capture("Menu");
+            yield return new WaitForEndOfFrame();yield return null;
             yield return new WaitForSecondsRealtime(.45f);
-            playing=true; yaw=28;Orbit();
+            playing=true; yaw=0;Orbit();
             yield return new WaitForSecondsRealtime(.5f);
             Capture("Game");
+            yield return new WaitForEndOfFrame();yield return null;
             yield return new WaitForSecondsRealtime(.45f);
-            Vector2 from=cam.WorldToScreenPoint(new Vector3(-5.5f,5.2f,-8.25f));
-            Vector2 to=cam.WorldToScreenPoint(new Vector3(1.5f,.1f,-8.25f));
-            Cut(from,to);
-            var wallPieces=blocks.FindAll(b=>b&&b.suspended);
-            var origins=wallPieces.ConvertAll(b=>b.transform.position);
-            yield return new WaitForSeconds(.44f);
-            int moved=0;
-            for(int i=0;i<wallPieces.Count;i++)if(Vector3.Distance(wallPieces[i].transform.position,origins[i])>.45f)moved++;
-            Debug.Log($"PLAYER wall moved {moved}/{wallPieces.Count}");
-            Capture("PlayerSlash");
-            yield return new WaitForSecondsRealtime(.5f);
-            yaw=0;Orbit();
             Vector2 p=cam.WorldToScreenPoint(testSupport);
-            Cut(p-Vector2.right*36,p+Vector2.right*36);
+            Cut(p-Vector2.right*79,p+Vector2.right*79);
+            yield return new WaitForSecondsRealtime(1.03f);
+            Capture("PlayerSlash");
             yield return new WaitForSecondsRealtime(4);
             Debug.Log("PLAYER first puzzle "+won);
             previewStep=1;ResetStage(0);yield break;
@@ -74,6 +69,18 @@ public partial class Diorama:MonoBehaviour {
         if(previewStep==1){
             Debug.Log("PLAYER reset "+(!won && mana==Balance.Mana && core.gameObject.activeSelf));
             previewStep=2;ResetStage(1);yield break;
+        }
+        if(previewStep==3){
+            yield return new WaitForSecondsRealtime(.55f);
+            Capture("PlayerPass");
+            yield return new WaitForEndOfFrame();yield return null;
+            Vector2 stop=cam.WorldToScreenPoint(testSupport);
+            Pointer(stop,true,true);Pointer(stop,false,false);
+            yield return new WaitForSecondsRealtime(7.4f);
+            Capture("PlayerRoll");
+            yield return new WaitForSecondsRealtime(5);
+            Debug.Log("PLAYER landslide "+(level==2 && won && rockHit && mana==70)+" stage="+(level+1)+" mana="+mana+" hit="+rockHit);
+            Application.Quit();yield break;
         }
         yield return new WaitForSecondsRealtime(.5f);
         Vector2 handle=cam.WorldToScreenPoint(sling.rig.Mouth);
@@ -85,15 +92,18 @@ public partial class Diorama:MonoBehaviour {
         Pointer(pull,false,false);
         yield return new WaitForSecondsRealtime(4);
         Debug.Log("PLAYER tutorial "+(won && mana==80));
-        Application.Quit();
+        previewStep=3;ResetStage(2);
     }
     void Orbit(){
-        TableView(distance>=74);
-        var rot=Quaternion.Euler(level==1?22:35,yaw,0);
-        cam.transform.SetPositionAndRotation(new Vector3(0,level==1?4.1f:2.4f,0)-rot*Vector3.forward*distance,rot);
+        var rot=Quaternion.Euler(level==0?24:level==1?20:level==2?29:35,yaw,0);
+        var focus=level==1?new Vector3(8.5f*Mathf.InverseLerp(142,85,distance),8.5f,0)
+            :Vector3.up*(level==0?9.6f:level==2?5.8f:2.4f);
+        cam.transform.SetPositionAndRotation(focus-rot*Vector3.forward*distance,rot);
+        RenderSettings.fogStartDistance=distance+(level==1?28:22);
+        RenderSettings.fogEndDistance=distance+(level==1?175:118);
     }
     public void ResetStage(int index,bool enter=true){
-        playing=enter;level=index%4;Time.timeScale=1;
+        playing=enter;level=index%5;Time.timeScale=1;
         SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
     }
     bool Pay(int amount){
@@ -102,7 +112,8 @@ public partial class Diorama:MonoBehaviour {
     }
     public bool Place(Vector2 screen){
         var ray=cam.ScreenPointToRay(screen);
-        if(!Physics.Raycast(ray,out var hit,155,1)||hit.normal.y<.55f||Mathf.Max(Mathf.Abs(hit.point.x),Mathf.Abs(hit.point.z))>Balance.Board/2)return false;
+        if(!Physics.Raycast(ray,out var hit,cam.farClipPlane,1)||hit.normal.y<.55f||hit.collider.GetComponent<Roller>()||
+           Mathf.Abs(hit.point.x)>(level==1?62:Balance.Board/2)||Mathf.Abs(hit.point.z)>(level==1?34:Balance.Board/2))return false;
         sling.Place(hit.point);return true;
     }
     public void CancelCast(){
@@ -110,28 +121,29 @@ public partial class Diorama:MonoBehaviour {
         sling.Cancel(); stroke.enabled=false;mode=Mode.Cancelled;
         notice="시전 취소"; expires=Time.time+.6f;
     }
-    void OnApplicationFocus(bool active){if(!active&&sling)CancelCast();}
+    void OnApplicationFocus(bool active){if(!active&&sling&&!preview)CancelCast();}
     void Update(){
         if(!playing){
             MenuView();
-            for(int i=0;i<4;i++)
+            if(preview)return;
+            for(int i=0;i<5;i++)
                 if(Input.GetKeyDown((KeyCode)((int)KeyCode.Alpha1+i))){ResetStage(i);return;}
             if(Input.GetKeyDown(KeyCode.Return)||Input.GetKeyDown(KeyCode.Space))ResetStage(level);
             return;
         }
-        if(Input.GetKeyDown(KeyCode.M)){ResetStage(level,false);return;}
-        if(Input.GetKeyDown(KeyCode.R)){ResetStage(level);return;}
+        if(!preview && Input.GetKeyDown(KeyCode.M)){ResetStage(level,false);return;}
+        if(!preview && Input.GetKeyDown(KeyCode.R)){ResetStage(level);return;}
         TickFracture();
         if(won){
             float t=Time.unscaledTime-winTime;
             cam.fieldOfView=Mathf.Lerp(39,35,Mathf.Clamp01(t*4));
             cam.transform.rotation=Quaternion.Slerp(cam.transform.rotation,Quaternion.LookRotation(goal-cam.transform.position),Time.unscaledDeltaTime*4);
-            if(t>=1){Time.timeScale=1;if(Input.GetKeyDown(KeyCode.Space))ResetStage(level>=2?0:level+1);}
+            if(t>=1){Time.timeScale=1;if(!preview && Input.GetKeyDown(KeyCode.Space))ResetStage(level>=2?0:level+1);}
             return;
         }
         TickBombs();
         UpdateGoal();
-        if(previewStep==2)return;
+        if(preview)return;
         Pointer(Input.mousePosition,Input.GetMouseButtonDown(0),Input.GetMouseButton(0),
             Input.GetMouseButtonDown(1),Input.GetMouseButton(1),Input.GetKeyDown(KeyCode.Escape),
             Input.GetAxisRaw("Mouse X"),Input.mouseScrollDelta.y,
@@ -154,7 +166,7 @@ public partial class Diorama:MonoBehaviour {
         }
         if(mode==Mode.Idle){
             if(rightHeld){yaw+=turn*4;Orbit();return;}
-            distance=Mathf.Clamp(distance-zoom*2,25,108);Orbit();
+            distance=Mathf.Clamp(distance-zoom*(level==1?3.5f:2),25,level==1?210:108);Orbit();
             if(level==1 && !sling.busy && !sling.rig.gameObject.activeSelf && mana>=Balance.Spear)ReadyFork();
             if(down&&!sling.busy&&!OverButtons(now)){press=now;started=Time.time;mode=Mode.Wait;
                 if(level==1 && mana>=Balance.Spear && OnFork(now))mode=Mode.Aim;}

@@ -43,7 +43,7 @@ public partial class Diorama {
             verts[k].x=verts[k].x*topWidth+offset;
         }
         mesh.vertices=verts;mesh.RecalculateNormals();mesh.RecalculateBounds();
-        var old=b.GetComponent<BoxCollider>();old.enabled=false;Destroy(old);
+        var old=b.GetComponent<Collider>();old.enabled=false;Destroy(old);
         var col=b.gameObject.AddComponent<MeshCollider>();col.sharedMesh=mesh;col.convex=true;
     }
     void Pennant(Block owner,float height,string color){

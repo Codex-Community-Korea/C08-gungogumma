@@ -33,7 +33,7 @@ public partial class Diorama {
         var rot=Quaternion.Euler(0,alongZ?-90:0,0);
         wallNormals.Add(rot*Vector3.forward);
         Vector3 World(Vector2 p)=>new Vector3(x,0,z)+rot*(Vector3)p;
-        var palette=StoneColors[level==3?1:level==1?0:level];
+        var palette=StoneColors[level==3?1:level==4?2:0];
         void Stone(List<Vector2> poly,Vector2 center,bool cap){
             var g=new GameObject("Fieldstone");
             g.transform.SetParent(transform);
@@ -84,27 +84,33 @@ public partial class Diorama {
             }
         }
     }
-    void SplitStone(Block b,Block lower,Plane plane){
-        var wall=ramparts[b.wall];
-        lower.wall=b.wall;lower.cell=b.cell;
-        var cell=wall[b.cell];cell.block=lower;cell.outline=null;
-        foreach(int k in new List<int>(cell.joints.Keys)){
-            if(!plane.GetSide(cell.joints[k]))continue;
-            wall[k].joints.Remove(b.cell);cell.joints.Remove(k);
-        }
-        cell.grounded &= lower.GetComponent<Collider>().bounds.min.y<.01f;
+    // Both halves are ejected. The missing stone no longer anchors its neighbours.
+    void Unseat(Block b){
+        var wall=ramparts[b.wall];var cell=wall[b.cell];
+        foreach(int other in cell.joints.Keys)wall[other].joints.Remove(b.cell);
+        cell.joints.Clear();cell.block=null;
     }
-    // Flood from the ground along surviving stone edges, including bridges over a hole.
     void Settle(int id){
         var wall=ramparts[id];
         var reached=new HashSet<int>();
         var queue=new Queue<int>();
         bool Standing(int i)=>wall[i].block && wall[i].block.gameObject.activeSelf && !wall[i].block.falling;
         for(int i=0;i<wall.Count;i++)if(wall[i].grounded&&Standing(i)){reached.Add(i);queue.Enqueue(i);}
-        while(queue.Count>0)foreach(int k in wall[queue.Dequeue()].joints.Keys)
-            if(Standing(k)&&reached.Add(k))queue.Enqueue(k);
+        // A contact supports weight only from below. A long horizontal chain cannot hang by one end.
+        while(queue.Count>0){
+            int i=queue.Dequeue();
+            foreach(var link in wall[i].joints){
+                int k=link.Key;
+                if(!Standing(k)||reached.Contains(k))continue;
+                if(wall[k].center.y-wall[i].center.y<.15f || link.Value.y>wall[k].center.y+.03f)continue;
+                reached.Add(k);queue.Enqueue(k);
+            }
+        }
         for(int i=0;i<wall.Count;i++)if(!reached.Contains(i)&&Standing(i)){
-            var b=wall[i].block;b.Fall(Vector3.zero,b.transform.position);
+            var b=wall[i].block;
+            Vector3 outward=wallNormals[id]*((i%2==0?1:-1)*1.6f);
+            b.Fall((outward+Vector3.down*.8f)*b.mass,b.transform.position);
+            b.body.angularVelocity=Vector3.Cross(outward,Vector3.up)*1.4f;
         }
     }
     public int holes;

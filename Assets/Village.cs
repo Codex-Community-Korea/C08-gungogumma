@@ -7,11 +7,13 @@ public partial class Diorama {
         var lower=Room(x,.32f,z,7.9f,6.4f,3.22f,foundation,"Keep");
         var upstairs=Box(new Vector3(x,3.68f,z),new Vector3(8.04f,.28f,6.56f),"905230",lower);
         var upper=Room(x,3.82f,z,7.9f,6.4f,3.38f,upstairs,"Keep");
-        var roof=Roof(x,7.2f,z,8.43f,3.72f,"B54423",upper,true);
+        var attic=Box(new Vector3(x,7.34f,z),new Vector3(8.04f,.28f,6.56f),"905230",upper);
+        var top=Room(x,7.48f,z,7.9f,6.4f,3.38f,attic,"Keep");
+        var roof=Roof(x,10.86f,z,8.43f,3.72f,"B54423",top,true);
         for(int i=1;i<7;i++)
-            Trim(roof,0,7.2f+i*.531f,0,8.52f-i*.105f,.14f,8.57f-i*1.106f,"CA5630");
-        Trim(roof,-2.76f,10.76f,0,.96f,3,1.18f,"D39856");
-        Trim(roof,-2.76f,12.22f,0,1.21f,.32f,1.4f,"F5CB84");
+            Trim(roof,0,10.86f+i*.531f,0,8.52f-i*.105f,.14f,8.57f-i*1.106f,"CA5630");
+        Trim(roof,-2.76f,14.42f,0,.96f,3,1.18f,"D39856");
+        Trim(roof,-2.76f,15.88f,0,1.21f,.32f,1.4f,"F5CB84");
         foreach(int side in new[]{-1,1}){
             Trim(upstairs,side*3.24f,2.89f,-3.41f,.88f,1.81f,.09f,"A42D20");
             Trim(upstairs,side*3.24f,3.75f,-3.44f,1.09f,.12f,.14f,"FFC54A");

@@ -47,8 +47,10 @@ namespace RuneSmash
             guide=new GameObject("Trajectory").transform;
             guide.SetParent(transform);
             for(int i=0;i<Steps;i++){
-                var t=Art.Part(guide,"Dot",PrimitiveType.Sphere,"FFC54A");
-                t.localScale=Vector3.one*.15f;
+                var t=Art.Part(guide,"Dot",PrimitiveType.Sphere,"FFFCBE");
+                var outline=Art.Part(t,"Dot",PrimitiveType.Sphere,"132137");
+                outline.localScale=Vector3.one*1.66f;
+                outline.localPosition=Vector3.forward*.74f;
                 dots.Add(t);
             }
             reticle=new GameObject("First contact").transform;
@@ -56,15 +58,15 @@ namespace RuneSmash
             for(int i=0;i<4;i++){
                 var t=Art.Part(reticle,"Crosshair",PrimitiveType.Cube,"4DFFED");
                 t.localRotation=Quaternion.Euler(0,0,i*90);
-                t.localPosition=t.localRotation*Vector3.right*.31f;
-                t.localScale=new Vector3(.32f,.105f,.04f);
+                t.localPosition=t.localRotation*Vector3.right*.34f;
+                t.localScale=new Vector3(.39f,.144f,.04f);
                 var rim=Art.Part(reticle,"Crosshair",PrimitiveType.Cube,"112831");
                 rim.localRotation=t.localRotation;rim.localPosition=t.localPosition+Vector3.forward*.055f;
-                rim.localScale=new Vector3(.42f,.19f,.04f);
+                rim.localScale=new Vector3(.51f,.265f,.04f);
             }
             arrow=new GameObject("Power").transform;
             arrow.SetParent(guide);
-            for(int i=0;i<3;i++)marks.Add(Art.Part(arrow,"Arrow",PrimitiveType.Cylinder,"FFC54A"));
+            for(int i=0;i<3;i++)marks.Add(Art.Part(arrow,"Arrow",PrimitiveType.Cylinder,"F94737"));
             Cancel();
         }
         public void Cancel(){
@@ -107,9 +109,9 @@ namespace RuneSmash
             guide.gameObject.SetActive(power>.01f);
             var side=rig.transform.right;
             Vector3 tail=start+Vector3.up*.42f;
-            Vector3 tip=tail+direction*(power*2.9f);
-            Art.Join(marks[0],tail,tip+direction*.001f,.08f);
-            for(int k=1;k<=2;k++)Art.Join(marks[k],tip,tip-direction*.42f+side*(k==1?.25f:-.25f),.09f);
+            Vector3 tip=tail+direction*(power*4f);
+            Art.Join(marks[0],tail,tip+direction*.001f,.14f);
+            for(int k=1;k<=2;k++)Art.Join(marks[k],tip,tip-direction*.65f+side*(k==1?.39f:-.39f),.16f);
             predicted=null;
             int count=0;
             Vector3 last=start;
@@ -118,15 +120,16 @@ namespace RuneSmash
                     predicted=hit.collider;
                     forecast=hit.point;
                     Vector3 sight=(view.transform.position-hit.point).normalized;
-                    float size=Mathf.Clamp(Vector3.Distance(view.transform.position,hit.point)/46,.42f,1.7f);
+                    float size=Mathf.Clamp(Vector3.Distance(view.transform.position,hit.point)/38,.57f,4.1f);
                     reticle.localScale=Vector3.one*size;
                     reticle.SetPositionAndRotation(hit.point+sight*(size*.66f),Quaternion.LookRotation(-sight,view.transform.up));
                     break;
                 }
                 Vector3 pt=At((i+1)*Step);
-                if(Vector3.Distance(pt,last)>.49f){
+                float gap=Mathf.Clamp(Vector3.Distance(view.transform.position,pt)*.011f,.5f,2.2f);
+                if(Vector3.Distance(pt,last)>=gap){
                     var d=dots[count++];
-                    d.gameObject.SetActive(true);d.position=pt;last=pt;
+                    d.gameObject.SetActive(true);d.SetPositionAndRotation(pt,view.transform.rotation);d.localScale=Vector3.one*gap*.32f;last=pt;
                 }
             }
             for(int i=count;i<dots.Count;i++)if(dots[i].gameObject.activeSelf)dots[i].gameObject.SetActive(false);
