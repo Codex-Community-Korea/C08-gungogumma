@@ -5,10 +5,13 @@ using UnityEditor;
 using System.IO;
 namespace RuneSmash {
 public partial class Diorama {
+    internal void SlashView(float angle,float range=50){
+        yaw=angle;distance=range;Orbit();
+    }
     internal void CheckCancel(Vector2 origin){
         var initial=cam.transform.rotation;
         int old=level;
-        level=1;
+        level=3;
         foreach(var target in new[]{Mode.Wait,Mode.Cut,Mode.Aim}){
             var tip=origin+Vector2.left*70;
             Pointer(origin,true,true);
@@ -66,6 +69,30 @@ public class Smoke : MonoBehaviour {
         File.WriteAllBytes("../"+file+".png",tex.EncodeToPNG());
         camera.targetTexture=null;RenderTexture.active=null;RenderTexture.ReleaseTemporary(rt);Destroy(tex);
     }
+    IEnumerator WallStroke(Diorama d,Vector3 start,Vector3 finish,string label){
+        Camera c=d.cam;
+        Vector2 a=c.WorldToScreenPoint(start),b=c.WorldToScreenPoint(finish);
+        Vector2 drag=(b-a).normalized;
+        d.Cut(a,b);
+        var fragments=new System.Collections.Generic.Dictionary<Block,Vector3>();
+        foreach(var piece in FindObjectsByType<Block>())
+            if(piece.suspended)fragments.Add(piece,piece.GetComponent<Collider>().bounds.center);
+        int moving=0;
+        float travel=0,along=0;
+        yield return new WaitForSeconds(.44f);
+        foreach(var item in fragments){
+            var center=item.Key.GetComponent<Collider>().bounds.center;
+            var shift=center-item.Value;
+            travel+=shift.magnitude;
+            float progress=Vector2.Dot(drag,(Vector2)(c.WorldToScreenPoint(center)-c.WorldToScreenPoint(item.Value)))/c.pixelHeight;
+            along+=progress;
+            if(shift.magnitude>.45f && progress>.005f)moving++;
+        }
+        Debug.Log($"WALL {label} moving={moving}/{fragments.Count} mean travel={travel/fragments.Count:F3}m projected={along/fragments.Count:P2}");
+        Capture(c,"Wall"+label);
+        Require(fragments.Count>=3 && moving*2>=fragments.Count && travel>fragments.Count*.8f,"stroke "+label);
+        yield return new WaitForSeconds(.6f);
+    }
     IEnumerator Start(){
         DontDestroyOnLoad(gameObject);
         yield return null;
@@ -115,7 +142,8 @@ public class Smoke : MonoBehaviour {
         Require(d.holes>0 && d.holes<=2,"local damage "+d.holes);
         Vector3 through=(s.velocity+Sling.Gravity*((s.impact.z-s.start.z)/s.velocity.z)).normalized;
         Require(!Physics.SphereCast(s.impact-through*.5f,Sling.Radius,through,out _,1.6f,1),"open bore");
-        Require(Physics.Raycast(s.impact-through*.5f+Vector3.right*.85f,through,1.6f,1),"intact rim");
+        Require(!Physics.Raycast(s.impact-through*.5f+Vector3.right*.64f,through,1.6f,1),"enlarged bore");
+        Require(Physics.Raycast(s.impact-through*.5f+Vector3.right*1.18f,through,1.6f,1),"intact rim");
         Capture(c,"AfterImpact");
         float sw=c.pixelWidth/100f;
         Vector2 p=c.WorldToScreenPoint(new Vector3(-5.1f,2,-8.5f));
@@ -130,8 +158,9 @@ public class Smoke : MonoBehaviour {
         Vector2 post=c.WorldToScreenPoint(d.testSupport);
         d.Cut(post-Vector2.right*sw*3,post+Vector2.right*sw*3);
         yield return new WaitForSecondsRealtime(4);
-        Require(d.won,"core clear");
-        bool allCleared=true;
+        if(!d.won)Capture(c,"Settled1");
+        Debug.Log($"CHECK core clear {d.won} at {d.core.transform.position}");
+        bool allCleared=d.won;
         for(int index=1;index<3;index++){
             d.ResetStage(index);
             yield return null;
@@ -141,14 +170,30 @@ public class Smoke : MonoBehaviour {
             Require(d.core.gameObject.activeSelf && d.mana==100 && !d.won && Diorama.level==index,"stage "+(index+1));
             Vector2 pinpoint=c.WorldToScreenPoint(d.testSupport);
             Capture(c,"Stage"+(index+1));
-            d.Cut(pinpoint-Vector2.right*sw*3,pinpoint+Vector2.right*sw*3);
+            if(index==1){
+                var front=GameObject.Find("Keep front");
+                Require(front && front.GetComponent<Collider>().bounds.size.z<.3f,"thin keep wall");
+                var roomCam=new GameObject("Cutaway").AddComponent<Camera>();
+                roomCam.transform.position=new Vector3(-11,5.58f,-5.16f);
+                roomCam.transform.LookAt(new Vector3(-11,5.16f,1));
+                roomCam.fieldOfView=45;
+                Capture(roomCam,"Study");Destroy(roomCam.gameObject);
+                var fork=d.sling;
+                Vector2 handle=c.WorldToScreenPoint(fork.rig.Mouth);
+                Vector2 draw=handle+Vector2.right*(Balance.Tolerance+c.pixelHeight*Balance.Pull*.78f);
+                d.Pointer(handle,true,true);d.Pointer(draw,false,true);
+                Require(fork.predicted && fork.predicted.GetComponent<Block>()==d.goldPier,"hill drag aims at gold pillar");
+                Capture(c,"HillAim");
+                d.Pointer(draw,false,false);
+                Require(fork.busy && d.mana==80,"hill tutorial shot");
+            }else d.Cut(pinpoint-Vector2.right*sw*3,pinpoint+Vector2.right*sw*3);
             yield return new WaitForSecondsRealtime(4);
             Debug.Log("STAGE "+(index+1)+" core position "+d.core.transform.position+" free="+!d.core.GetComponent<Rigidbody>().isKinematic);
             if(!d.won)Capture(c,"Settled"+(index+1));
             Debug.Log("CHECK stage clear "+(index+1)+" "+d.won);
             allCleared &= d.won;
         }
-        d.ResetStage(1);
+        d.ResetStage(3);
         yield return null; yield return null;
         d=FindAnyObjectByType<Diorama>();s=d.sling;c=d.cam;
         var pad=c.WorldToScreenPoint(new Vector3(-5,0,-14));
@@ -156,10 +201,59 @@ public class Smoke : MonoBehaviour {
         s.AdjustPitch(-4);s.Aim(Vector3.back,.78f);
         Capture(c,"HarborAim");
         Require(s.predicted && s.predicted.GetComponent<Block>().wall>=0,"breakwater targeted");
+        float original=8+21*s.power;
+        Require(Mathf.Abs(s.velocity.magnitude/original-1.5f)<.001f,"flight rate x1.5");
         s.Fire();
+        for(int f=0;f<140 && s.busy && (!s.trail.emitting || s.tipPosition.z< -8.7f);f++)yield return null;
+        Require(s.trail.positionCount>=2,"visible spear wake");
+        Capture(c,"Flight");
         yield return new WaitForSecondsRealtime(1.4f);
-        Require(s.actual==s.predicted && (s.forecast-s.impact).magnitude<.015f && s.beyond &&
-            s.beyond.GetComponent<Block>() && s.beyond.GetComponent<Block>().wall<0,"spear hits pier behind wall");
+        Require(!s.trail.emitting && s.trail.positionCount==0,"wake finished");
+        Require(s.actual==s.predicted && (s.forecast-s.impact).magnitude<.015f && s.hitStructureBehind &&
+            d.shattered>0 && d.debrisCount>3,"spear fractures pier behind wall");
+        d.ResetStage(0);
+        yield return null;yield return null;
+        d=FindAnyObjectByType<Diorama>();
+        d.SlashView(0,105);
+        Capture(d.cam,"WideBoard");
+        d.SlashView(27);
+        Capture(d.cam,"WallBefore");
+        yield return WallStroke(d,new Vector3(-5.5f,5.2f,-8.25f),new Vector3(1.5f,.1f,-8.25f),"DownRight");
+        yield return WallStroke(d,new Vector3(8.5f,5.2f,-8.25f),new Vector3(4,.3f,-8.25f),"DownLeft");
+        d.SlashView(0);
+        yield return WallStroke(d,new Vector3(-6,3.32f,-8.25f),new Vector3(4,3.32f,-8.25f),"Across");
+        d.SlashView(90);
+        yield return WallStroke(d,new Vector3(-11.25f,2.2f,4),new Vector3(-11.25f,2.2f,-4),"Side");
+        for(int trial=0;trial<2;trial++){
+            d.ResetStage(3);
+            yield return null;yield return null;
+            d=FindAnyObjectByType<Diorama>();s=d.sling;c=d.cam;
+            d.SlashView(0,70);
+            var watch=new GameObject("Beacon view").AddComponent<Camera>();
+            watch.transform.position=new Vector3(25,16,-9);
+            watch.transform.LookAt(new Vector3(14,6,13));
+            watch.fieldOfView=38;
+            string spell=trial==0?"Spear":"Bomb";
+            Require(!Physics.CheckSphere(new Vector3(14,5.24f,13),.43f,1),"open lighthouse shaft");
+            if(trial==0){
+                s.Place(new Vector3(14,0,2));s.AdjustPitch(5);s.Aim(Vector3.back,.9f);
+                Require(s.predicted && s.predicted.name=="Beacon","beacon aimed");
+                s.Fire();
+            }else{
+                var surface=c.WorldToScreenPoint(new Vector3(14,3,10.85f));
+                d.Bomb(surface);
+                Require(d.mana==70,"beacon charged");
+            }
+            float deadline=Time.time+4;
+            while(d.shattered==0 && Time.time<deadline)yield return null;
+            Require(d.shattered>0 && d.debrisCount>=3,spell+" instant fracture");
+            yield return new WaitForSeconds(.48f);
+            Capture(watch,"Beacon"+spell);
+            Debug.Log($"FRACTURE {spell} solids={d.shattered} shards={d.debrisCount}");
+            Require(d.shattered>=4 && d.debrisCount>=18 && !d.won,spell+" cascading fracture");
+            yield return new WaitForSeconds(.65f);
+            Capture(watch,"Beacon"+spell+"After");Destroy(watch.gameObject);
+        }
         d.ResetStage(0,false);
         yield return null;
         yield return null;

@@ -3,7 +3,16 @@ namespace RuneSmash {
     public class Block : MonoBehaviour {
         public Block support;
         public Rigidbody body;
-        public bool falling;
+        public bool falling,shard;
+        internal bool struck;
+        internal float breakAt=float.PositiveInfinity;
+        internal Vector3 contact;
+        void OnCollisionEnter(Collision collision){
+            if(!falling || shard || wall>=0 || collision.contactCount==0 || struck)return;
+            if(collision.relativeVelocity.sqrMagnitude<13 || collision.impulse.magnitude<mass*1.2f)return;
+            contact=collision.GetContact(0).point;
+            struck=true;breakAt=Time.time;
+        }
         public int wall=-1, cell=-1;
         public bool suspended;
         public float mass;

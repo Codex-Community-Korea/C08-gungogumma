@@ -5,9 +5,11 @@ namespace RuneSmash {
     // Clip each convex wall module in world space. Cap winding faces the removed half.
     public static class Section {
         public static Mesh Clip(MeshFilter obj, Plane plane){
-            var src=obj.sharedMesh;
+            return Clip(obj.sharedMesh,obj.transform.localToWorldMatrix,obj.transform.position,plane);
+        }
+        public static Mesh Clip(Mesh src,Matrix4x4 toWorld,Vector3 origin,Plane plane){
             var points=src.vertices;
-            for(int i=0;i<points.Length;i++)points[i]=obj.transform.TransformPoint(points[i]);
+            for(int i=0;i<points.Length;i++)points[i]=toWorld.MultiplyPoint3x4(points[i]);
             var indices=src.triangles;
             var faces=new List<Vector3>();var edge=new List<Vector3>();
             for(int i=0;i<indices.Length;i+=3){
@@ -38,7 +40,6 @@ namespace RuneSmash {
             for(int i=0;i<sides.Length;i++)sides[i]=i;
             for(int i=0;i<cap.Length;i++)cap[i]=sides.Length+i;
             var result=new Mesh{name="Cut"};
-            Vector3 origin=obj.transform.position;
             for(int i=0;i<faces.Count;i++)faces[i]-=origin;
             result.SetVertices(faces);result.subMeshCount=2;
             result.SetTriangles(sides,0);result.SetTriangles(cap,1);result.RecalculateNormals();

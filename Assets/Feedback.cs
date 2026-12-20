@@ -16,6 +16,7 @@ public partial class Diorama {
         muted=PlayerPrefs.GetInt("mute",0)!=0;
     }
     void OnDestroy(){
+        if(hillMesh)Destroy(hillMesh);
         if(cutSound)Destroy(cutSound);
         if(impactSound)Destroy(impactSound);
     }
@@ -41,24 +42,74 @@ public partial class Diorama {
     void Sound(AudioClip clip,float volume){
         if(!muted && clip) speaker.PlayOneShot(clip,volume);
     }
+    IEnumerator CoreGlimmer(){
+        var glints=new Transform[5];
+        for(int i=0;i<glints.Length;i++){
+            var pivot=glints[i]=new GameObject("Glimmer").transform;
+            pivot.SetParent(transform);
+            string tint=i%2==0?"FFF6A1":"4DFFED";
+            Art.Part(pivot,"Flash",PrimitiveType.Sphere,tint).localScale=new Vector3(.095f,.54f,.085f);
+            Art.Part(pivot,"Flash",PrimitiveType.Sphere,tint).localScale=new Vector3(.4f,.083f,.085f);
+        }
+        while(core && !won){
+            for(int i=0;i<glints.Length;i++){
+                float t=Time.time*1.42f+i*.4f;
+                float a=Time.time*.83f+i*2.4f;
+                var p=glints[i];
+                p.rotation=cam.transform.rotation*Quaternion.Euler(0,0,12*Mathf.Sin(t*3));
+                p.position=core.transform.position+cam.transform.rotation*
+                    new Vector3(.68f*Mathf.Cos(a),.69f*Mathf.Sin(a)+.12f,-.14f);
+                p.localScale=Vector3.one*Mathf.Pow(Mathf.Abs(Mathf.Sin(t*Mathf.PI)),5)*1.3f;
+            }
+            yield return null;
+        }
+        foreach(var glint in glints)Destroy(glint.gameObject);
+    }
     IEnumerator Puncture(Vector3 entry,Vector3 exit,Vector3 axis,float power){
         var flash=Art.Part(transform,"Flash",PrimitiveType.Sphere,"FFF6A1");
         flash.position=entry-axis*.045f;
-        var chips=new Transform[14];
+        float radius=Balance.BoreRadius(power);
+        var ripple=flash.gameObject.AddComponent<LineRenderer>();
+        ripple.sharedMaterial=Art.Paint("FFC54A");
+        ripple.useWorldSpace=true;ripple.loop=true;ripple.positionCount=28;
+        ripple.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+        var spin=Quaternion.LookRotation(axis);
+        var rays=new Vector3[ripple.positionCount];
+        for(int i=0;i<rays.Length;i++){
+            float a=i*Mathf.PI*2/rays.Length;
+            rays[i]=spin*new Vector3(Mathf.Cos(a),Mathf.Sin(a),0);
+        }
+        var chips=new Transform[30];
         var jets=new Vector3[chips.Length];
-        var grain=level==1?"B3D3CF":level==2?"CDAEAB":"FAD699";
+        var grain=level==3?"B3D3CF":level==2?"CDAEAB":"FAD699";
+        for(int i=0;i<6;i++){
+            Vector3 side=rays[i*4];
+            var stone=Art.Part(transform,"Spall",PrimitiveType.Cube,grain,true);
+            stone.gameObject.layer=2;
+            stone.position=exit+axis*.28f+side*radius*.51f;
+            stone.localScale=new Vector3(.33f,.21f,.26f)*Random.Range(.67f,1.13f);
+            var body=stone.gameObject.AddComponent<Rigidbody>();
+            body.mass=.065f;
+            body.linearVelocity=axis*(2.6f+power*4)+side*Random.Range(1.4f,4.1f)+Vector3.up*1.8f;
+            body.angularVelocity=Random.onUnitSphere*9;
+            Destroy(stone.gameObject,1.65f);
+        }
         for(int i=0;i<chips.Length;i++){
             chips[i]=Art.Part(transform,"Chip",PrimitiveType.Cube,i%4==0?"FFC54A":grain);
             Vector3 spread=Vector3.ProjectOnPlane(Random.onUnitSphere,axis);
-            jets[i]=spread*Random.Range(.26f,.71f)+axis*(i<5?-.28f:Random.Range(.65f,1.6f))*(.6f+power*.5f);
+            jets[i]=spread*Random.Range(1.1f,2.35f)+axis*(i<12?-.95f:Random.Range(1.25f,3.15f))*(.6f+power*.5f);
             chips[i].rotation=Quaternion.LookRotation(jets[i]);
         }
-        for(float t=0;t<1;t+=Time.deltaTime/.24f){
-            flash.localScale=Vector3.one*(.36f*Mathf.Clamp01(1-t*4));
+        for(float t=0;t<1;t+=Time.deltaTime/.41f){
+            float pulse=Mathf.Clamp01(t*1.8f);
+            flash.localScale=Vector3.one*(radius*1.9f*Mathf.Clamp01(1-t*3.4f));
+            ripple.startWidth=ripple.endWidth=.115f*(1-pulse);
+            for(int j=0;j<rays.Length;j++)
+                ripple.SetPosition(j,entry-axis*.15f+rays[j]*radius*(.54f+1.75f*pulse));
             for(int i=0;i<chips.Length;i++){
-                float f=i<5?t:Mathf.Clamp01((t-.08f)/.92f);
-                chips[i].position=(i<5?entry:exit)+jets[i]*f-Vector3.up*f*f*.29f;
-                chips[i].localScale=new Vector3(.087f,.073f,i%4==0?.36f:.13f)*(1-f);
+                float f=i<12?t:Mathf.Clamp01((t-.08f)/.92f);
+                chips[i].position=(i<12?entry:exit)+jets[i]*f-Vector3.up*f*f*.78f;
+                chips[i].localScale=new Vector3(.145f,.13f,i%4==0?.65f:.23f)*(1-f);
             }
             yield return null;
         }

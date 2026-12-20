@@ -6,14 +6,26 @@ public partial class Diorama {
     // L-shaped quay. There is a direct shooting lane to the west lookout
     // across the forecourt and a completely open approach from the docks.
     void Harbor(){
-        Decor("Lagoon",Cube,Vector3.down*.29f,new Vector3(44,.30f,44),"158AA3",true);
+        Decor("Lagoon",Cube,Vector3.down*.29f,new Vector3(Balance.Board,.30f,Balance.Board),"158AA3",true);
         void Quay(float x,float z,float w,float d){
             Decor("Quay",Cube,new Vector3(x,-.18f,z),new Vector3(w,.36f,d),"D5B37C",true);
             Prop("Coping",x,.016f,z-d/2+.23f,w,.035f,.46f,"FFE1A3");
             Prop("Sea edge",x+w/2-.22f,.02f,z,.44f,.04f,d,"F7D39C");
         }
-        Quay(-10,3,24,38);
-        Quay(11,15,18,14);
+        Quay(-14.5f,6,33,50);
+        Quay(13,19.5f,22,23);
+        for(int i=0;i<5;i++){
+            Cottage(-25,-11+i*7,2.5f+(i%3)*.6f,i%2==0?"167272":"B64A2C");
+            Cottage(-17+i*8,25,2.75f+i%3*.5f,i%2==0?"C57627":"226B7A");
+            Tree(-29,-13+i*8,1.12f,i%3);
+            Cargo(-24+i*2,-16);
+        }
+        Sailboat(23,-20,1.2f,"20718A");
+        Sailboat(-12,-25,.8f,"C85926");
+        for(int i=0;i<28;i++)
+            Prop("Outer waves",-29+(i*17)%59,-.126f,-29+i%9,1.42f,.03f,.15f,"75CECE");
+        for(int i=0;i<14;i++)
+            Prop("Outer waves",26+i%4,-.126f,-16+i*3.2f,1.21f,.03f,.15f,"95E8E2");
         Quay(5,1,6,8);
         for(int i=0;i<11;i++){
             Prop("Quay pavers",-5,.019f,-14.8f+i*3.38f,3.36f,.04f,3.27f,i%2==0?"CE9864":"C18C56");
@@ -44,7 +56,7 @@ public partial class Diorama {
             Cottage(-19,-10+i*8.5f,2.9f+i*.3f,i==1?"E49F2C":"C35632");
             Tree(-20,-14+i*8.5f,1,0);
         }
-        Lighthouse(14,13);
+        BeaconShell(14,13);
         Sailboat(13,-6,1.14f,"E34E30");
         Sailboat(4.9f,-15,.75f,"F1B22D");
         for(int i=0;i<3;i++){
@@ -60,23 +72,6 @@ public partial class Diorama {
             Trim(crate,0,.78f+sign*.59f,-.79f,1.58f,.13f,.075f,"EDAD54");
             Trim(crate,0,.78f,.79f*sign,1.76f,.16f,.075f,"F4B861").Rotate(0,0,41);
         }
-    }
-    void Lighthouse(float x,float z){
-        Block below=null;
-        for(int i=0;i<5;i++){
-            float width=4.8f-i*.47f;
-            var t=Decor("Beacon",Cylinder,new Vector3(x,1.01f+2.02f*i,z),new Vector3(width,1.01f,width),i%2==0?"FFF1C5":"D6452A",true);
-            var old=t.GetComponent<Collider>();old.enabled=false;Destroy(old);
-            var col=t.gameObject.AddComponent<MeshCollider>();col.sharedMesh=t.GetComponent<MeshFilter>().sharedMesh;col.convex=true;
-            var b=t.gameObject.AddComponent<Block>();blocks.Add(b);b.mass=5;b.support=below;
-            Trim(b,0,1+2.02f*i,-width*.5f,.51f,.95f,.09f,"294457");
-            below=b;
-        }
-        var gallery=Box(new Vector3(x,10.44f,z),new Vector3(4.36f,.68f,4.36f),"224051",below);
-        var lantern=Box(new Vector3(x,11.88f,z),new Vector3(2.68f,2.2f,2.68f),"FFF6A1",gallery);
-        foreach(int s in new[]{-1,1})foreach(int j in new[]{-1,1})
-            Trim(lantern,s*1.33f,11.88f,j*1.33f,.18f,2.22f,.18f,"3B4145");
-        Roof(x,12.98f,z,3.65f,2.18f,"C43A21",lantern);
     }
     void Sailboat(float x,float z,float s,string cloth){
         var hull=Box(new Vector3(x,.54f*s,z),new Vector3(7*s,1.27f*s,2.86f*s),"793B25");

@@ -32,11 +32,12 @@ public partial class Diorama {
         }
         return b;
     }
-    void Taper(Block b,float topWidth,float topDepth,float offset=0){
+    void Taper(Block b,float topWidth,float topDepth,float offset=0,float innerScale=1){
         var mf=b.GetComponent<MeshFilter>();
         var mesh=mf.mesh;mesh.name="Tapered";
         var verts=mesh.vertices;
         for(int k=0;k<verts.Length;k++){
+            if(verts[k].z>0)verts[k].x*=innerScale;
             if(verts[k].y<=0)continue;
             verts[k].z*=topDepth;
             verts[k].x=verts[k].x*topWidth+offset;
@@ -82,7 +83,17 @@ public partial class Diorama {
                 Trim(house,i*.92f,h*.54f,j*1.54f,.55f,.56f,.1f,"22516B");
             }
         }
+        Trim(house,0,.19f,0,3.17f,.33f,3.17f,"A67B57");
+        Trim(house,0,h-.24f,0,3.16f,.17f,3.16f,"724126");
+        for(int j=-1;j<=1;j+=2){
+            Trim(house,j*.92f,h*.54f,-1.6f,.36f,.43f,.065f,"FFBD53");
+            Trim(house,j*.92f,h*.54f,-1.66f,.075f,.49f,.04f,"673D2C");
+            Trim(house,j*.92f,h*.54f-.36f,-1.67f,.79f,.15f,.28f,"67442A");
+            Trim(house,j*.92f,h*.54f-.24f,-1.78f,.69f,.13f,.19f,"80A04C");
+        }
+        if(x>0)Awning(house,h*.83f,-1.48f,2.35f,1.05f);
         var roof=Roof(x,h,z,3.61f,1.85f,color,house,true);
+        for(int k=1;k<=4;k++)Trim(roof,0,h+.37f*k,0,3.7f-.065f*k,.086f,3.73f-.66f*k,color);
         Trim(roof,-.93f,h+1.49f,.45f,.5f,1.76f,.55f,"AA583B");
         Trim(roof,-.93f,h+2.32f,.45f,.62f,.23f,.68f,"FBE4B9");
     }

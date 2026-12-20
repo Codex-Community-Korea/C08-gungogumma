@@ -11,6 +11,7 @@ public partial class Diorama {
         public readonly Dictionary<int,Vector3> joints=new();
     }
     readonly List<List<StoneCell>> ramparts=new();
+    readonly List<Vector3> wallNormals=new();
     static readonly string[][] StoneColors={
         new[]{"EBCB9D","D4AD81","F1D7AB","CEAA83","E5C79F"},
         new[]{"93B5BB","97A5AA","B8CFCA","96B4AF","C5C7B6"},
@@ -30,8 +31,9 @@ public partial class Diorama {
             sites.Add(new Vector2((j+.5f+shift)*width-length*.5f,(row+.5f+Jitter()*.7f)*Balance.Course));
         }
         var rot=Quaternion.Euler(0,alongZ?-90:0,0);
+        wallNormals.Add(rot*Vector3.forward);
         Vector3 World(Vector2 p)=>new Vector3(x,0,z)+rot*(Vector3)p;
-        var palette=StoneColors[level];
+        var palette=StoneColors[level==3?1:level==1?0:level];
         void Stone(List<Vector2> poly,Vector2 center,bool cap){
             var g=new GameObject("Fieldstone");
             g.transform.SetParent(transform);
@@ -39,7 +41,7 @@ public partial class Diorama {
             var mesh=Fieldstone.Solid(poly,center,.535f+Jitter()*.026f);
             g.AddComponent<MeshFilter>().sharedMesh=mesh;
             string color=cap?palette[2]:palette[rng.Next(palette.Length)];
-            g.AddComponent<MeshRenderer>().sharedMaterials=new[]{Art.Paint(color),Art.Paint(level==0?"75533E":level==1?"364C54":"503945")};
+            g.AddComponent<MeshRenderer>().sharedMaterials=new[]{Art.Paint(color),Art.Paint(level==0?"75533E":level==3?"364C54":"503945")};
             var col=g.AddComponent<MeshCollider>();col.sharedMesh=mesh;col.convex=true;
             var b=g.AddComponent<Block>();b.mass=Mathf.Max(.4f,mesh.bounds.size.x*mesh.bounds.size.y*.37f);
             b.wall=id;b.cell=wall.Count;blocks.Add(b);
@@ -74,7 +76,7 @@ public partial class Diorama {
             if(!alongZ && i%6==2){
                 var b=wall[top].block;
                 float side=z<0?-1:1;
-                string cloth=level==0?"245886":level==1?"127175":"AE3924";
+                string cloth=level==0?"245886":level==3?"127175":"AE3924";
                 Trim(b,0,height-.65f,side*.31f,.77f,1.54f,.064f,cloth);
                 Trim(b,0,height+.1f,side*.35f,.99f,.12f,.11f,"EFB854");
                 Trim(b,0,height-.63f,side*.36f,.17f,.62f,.05f,"FFE9A1");
@@ -110,8 +112,9 @@ public partial class Diorama {
         var b=hit.collider.GetComponent<Block>();
         if(!b)return;
         if(b.wall<0 || b.falling){
-            Knock(b,force,hit.point);
-            Burst(hit.point,"FFC54A",8);
+            float strength=Mathf.Clamp01(force.magnitude/48);
+            Shatter(b,hit.point,force.normalized*(2+strength*4),2.6f+strength*3);
+            StartCoroutine(Puncture(hit.point,hit.point,force.normalized,Mathf.Clamp01(force.magnitude/48)));
         }
         else{
             float power=Mathf.Clamp01(force.magnitude/48);

@@ -6,15 +6,17 @@ namespace RuneSmash
 {
     public class Sling : MonoBehaviour
     {
-        public const float Step=.018f, Radius=.09f;
-        public static readonly Vector3 Gravity = Vector3.down*3.4f;
+        // Scale simulation time uniformly. Every swept segment still covers the original arc.
+        public const float FlightRate=1.5f, Step=.018f/FlightRate, Radius=.09f;
+        public static readonly Vector3 Gravity = Vector3.down*(3.4f*FlightRate*FlightRate);
+        internal TrailRenderer trail;
         public const int Steps=216;
         public RuneFork rig;
         public Camera view;
         public float power;
         public float pitch {get; private set;}=Balance.DefaultPitch;
         public int breaches {get; private set;}
-        public Collider beyond {get; private set;}
+        public bool hitStructureBehind {get; private set;}
         public Vector3 tipPosition {get; private set;}
         public void AdjustPitch(float change){
             pitch=Mathf.Clamp(pitch+change,Balance.MinPitch,Balance.MaxPitch);
@@ -33,6 +35,15 @@ namespace RuneSmash
             rig=new GameObject("Rune fork").AddComponent<RuneFork>();
             rig.transform.SetParent(transform);
             rig.Assemble();
+            trail=new GameObject("Spear wake").AddComponent<TrailRenderer>();
+            trail.transform.SetParent(transform);
+            trail.emitting=false;
+            trail.sharedMaterial=Art.Paint("4DFFED");
+            trail.time=.18f;trail.minVertexDistance=.035f;
+            trail.startWidth=.27f;trail.endWidth=0;
+            trail.numCapVertices=4;trail.numCornerVertices=3;
+            trail.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+            trail.receiveShadows=false;
             guide=new GameObject("Trajectory").transform;
             guide.SetParent(transform);
             for(int i=0;i<Steps;i++){
@@ -58,6 +69,7 @@ namespace RuneSmash
         }
         public void Cancel(){
             StopAllCoroutines();
+            trail.emitting=false;trail.Clear();
             rig.gameObject.SetActive(false);
             guide.gameObject.SetActive(false);
             busy=false;
@@ -69,9 +81,19 @@ namespace RuneSmash
             Aim(-Vector3.ProjectOnPlane(view.transform.forward,Vector3.up).normalized,0);
         }
         Vector3 At(float t)=>start+velocity*t+Gravity*(.5f*t*t);
-        bool Sweep(int i,out RaycastHit hit){
+        readonly RaycastHit[] contacts=new RaycastHit[24];
+        bool Sweep(int i,out RaycastHit hit,int breachedWall=-1){
             Vector3 a=At(i*Step), d=At((i+1)*Step)-a;
-            return Physics.SphereCast(a,Radius,d.normalized,out hit,d.magnitude,1,QueryTriggerInteraction.Ignore);
+            if(breachedWall<0)return Physics.SphereCast(a,Radius,d.normalized,out hit,d.magnitude,1,QueryTriggerInteraction.Ignore);
+            // The spear outruns the loose plug of stone, but the next solid must still stop it.
+            int count=Physics.SphereCastNonAlloc(a,Radius,d.normalized,contacts,d.magnitude,1,QueryTriggerInteraction.Ignore);
+            hit=default;
+            for(int j=0;j<count;j++){
+                var b=contacts[j].collider.GetComponent<Block>();
+                if(b && b.wall==breachedWall && b.falling)continue;
+                if(!hit.collider || contacts[j].distance<hit.distance)hit=contacts[j];
+            }
+            return hit.collider!=null;
         }
         public void Aim(Vector3 pull,float fraction){
             power=Mathf.Clamp01(fraction);
@@ -81,7 +103,7 @@ namespace RuneSmash
             direction=forward*Mathf.Cos(angle)+Vector3.up*Mathf.Sin(angle);
             rig.Load(power,direction);
             start=rig.Mouth;
-            velocity=direction*Mathf.Lerp(8,29,power);
+            velocity=direction*(Mathf.Lerp(8,29,power)*FlightRate);
             guide.gameObject.SetActive(power>.01f);
             var side=rig.transform.right;
             Vector3 tail=start+Vector3.up*.42f;
@@ -113,8 +135,16 @@ namespace RuneSmash
         public void Fire(){
             if(busy||power<=.01f){if(!busy)Cancel();return;}
             guide.gameObject.SetActive(false);
-            actual=null;beyond=null;breaches=0;busy=true;
+            actual=null;hitStructureBehind=false;breaches=0;busy=true;
             StartCoroutine(Release());
+        }
+        void Finish(){
+            trail.emitting=false;busy=false;rig.gameObject.SetActive(false);
+            StartCoroutine(FadeWake());
+        }
+        IEnumerator FadeWake(){
+            yield return new WaitForSeconds(trail.time);
+            if(!trail.emitting)trail.Clear();
         }
         IEnumerator Release(){
             Vector3 p=rig.pouch.position, rest=rig.Mouth-direction*.27f;
@@ -124,6 +154,7 @@ namespace RuneSmash
                 yield return null;
             }
             rig.Tension(rest);
+            trail.transform.position=rest;trail.Clear();trail.emitting=true;
             // The tip follows the same sampled path that was used by the sight.
             int next=0,wall=-1;
             tipPosition=start;
@@ -131,24 +162,25 @@ namespace RuneSmash
                 while(next<Steps && (next+1)*Step<=time){
                     Vector3 a=At(next*Step);
                     tipPosition=At((next+1)*Step);
-                    if(!Sweep(next++,out var hit))continue;
+                    if(!Sweep(next++,out var hit,wall))continue;
                     var part=hit.collider.GetComponent<Block>();
                     if(breaches==0){
                         actual=hit.collider;impact=hit.point;
                         if(part && !part.falling && part.wall>=0)wall=part.wall;
-                    }else beyond=hit.collider;
+                    }else hitStructureBehind=part && part.wall<0;
                     // A glancing strike that still intersects this same wall cannot tunnel along it.
                     if(breaches==0 || !part || part.wall!=wall)
                         onImpact?.Invoke(hit,(tipPosition-a).normalized*power*(breaches==0?48:29));
                     if(breaches==0 && wall>=0){breaches++;continue;}
-                    busy=false;rig.gameObject.SetActive(false);yield break;
+                    Finish();yield break;
                 }
                 var tangent=(velocity+Gravity*time).normalized;
                 rig.spear.SetPositionAndRotation(At(time)+tangent*Mathf.Max(0,RuneFork.SpearLength-.27f-time*velocity.magnitude)-tangent*RuneFork.SpearLength, Quaternion.LookRotation(tangent));
+                trail.transform.position=rig.spear.position+tangent*.38f;
                 if(time<.25f)rig.Tension(rest+direction*(.24f*Mathf.Sin(time*70)*Mathf.Exp(-15*time)));
                 yield return null;
             }
-            busy=false;rig.gameObject.SetActive(false);
+            Finish();
         }
     }
 }

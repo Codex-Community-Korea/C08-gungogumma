@@ -24,13 +24,15 @@ public partial class Diorama {
         for(int i=0;i<initial;i++){
             var old=wall[i];var host=old.block;
             if(!host||host.falling||!host.gameObject.activeSelf||old.outline==null||(old.center-center).sqrMagnitude>6.25f)continue;
-            var pieces=Fieldstone.Bore(old.outline,center,slope*.27f,.29f+power*.12f);
+            var pieces=Fieldstone.Bore(old.outline,center,slope*.27f,Balance.BoreRadius(power));
             if(pieces==null)continue;
             foreach(int k in old.joints.Keys)wall[k].joints.Remove(i);
             old.joints.Clear();
             if(pieces.Count==0){
                 host.transform.localScale*=.45f;
-                host.Fall(direction*host.mass*7,host.transform.position);
+                var radial=Vector3.ProjectOnPlane(host.transform.position-point,direction).normalized;
+                host.Fall((direction*(4+power*4)+radial*3)*host.mass,host.transform.position);
+                host.body.angularVelocity=Vector3.Cross(direction,radial)*7;
                 continue;
             }
             pieces.Sort((a,b)=>Fieldstone.Area(b).CompareTo(Fieldstone.Area(a)));

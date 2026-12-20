@@ -4,26 +4,34 @@ using static UnityEngine.PrimitiveType;
 namespace RuneSmash {
 public partial class Diorama {
     void AlpinePass(){
-        Decor("Ice",Cube,Vector3.down*.33f,new Vector3(44,.22f,44),"357DA1",true);
-        for(int i=0;i<53;i++){
+        Decor("Ice",Cube,Vector3.down*.33f,new Vector3(Balance.Board,.22f,Balance.Board),"357DA1",true);
+        for(int i=0;i<78;i++){
             float x=-2.45f+(i*17%25)*.2f;
-            Prop("Current",x,-.2f,-20+i*13%41,.14f,.04f,.89f+i%4*.39f,i%2==0?"62C3D6":"8ED9E3");
+            Prop("Current",x,-.2f,-30+i*13%61,.14f,.04f,.89f+i%4*.39f,i%2==0?"62C3D6":"8ED9E3");
         }
         foreach(int s in new[]{-1,1}){
-            Decor("Snow bank",Cube,new Vector3(12.55f*s,-.21f,0),new Vector3(18.9f,.42f,44),"D8EAF2",true);
-            for(int i=0;i<18;i++){
+            Decor("Snow bank",Cube,new Vector3(17.05f*s,-.21f,0),new Vector3(27.9f,.42f,Balance.Board),"D8EAF2",true);
+            for(int i=0;i<25;i++){
                 float edge=2.96f+.48f*Mathf.Sin(i*2.4f);
-                Prop("Ice shelf",s*edge,-.12f,-20.65f+i*2.42f,1.63f,.22f,2.55f,i%3==0?"AACDDD":"E1F6FF").Rotate(0,i*13%25,0);
+                Prop("Ice shelf",s*edge,-.12f,-29.5f+i*2.42f,1.63f,.22f,2.55f,i%3==0?"AACDDD":"E1F6FF").Rotate(0,i*13%25,0);
             }
-            for(int i=0;i<14;i++){
+            for(int i=0;i<20;i++){
                 float x=s*(9.25f+Mathf.Sin(i*.55f)*1.28f);
-                Prop("Cobble track",x,.012f,-20+i*3,4.2f,.032f,3.3f,i%2==0?"B9B1AD":"CBC8C4").Rotate(0,s*12*Mathf.Cos(i*.55f),0);
+                Prop("Cobble track",x,.012f,-29+i*3,4.2f,.032f,3.3f,i%2==0?"B9B1AD":"CBC8C4").Rotate(0,s*12*Mathf.Cos(i*.55f),0);
             }
             for(int i=0;i<6;i++){
                 Fir(s*(16.2f+i%2*3.8f),-18+i*5.4f,1.1f+i%3*.34f);
                 Fir(s*(13+i%2*1.9f),-19+i*6.1f,.74f+i%3*.17f);
             }
             for(int i=0;i<3;i++)Fir(s*(5+i*2.5f),-19+i%2*1.7f,.77f+i*.17f);
+            for(int i=0;i<7;i++){
+                Fir(s*(22+i%3*2.65f),-27+i*5.55f,1.04f+(i%3)*.3f);
+                Fir(s*(5.8f+i*2.4f),-27+i%2*3,1+i%3*.14f);
+            }
+            Peak(s*25.8f,23.9f,9.92f,s<0?11:9);
+            Peak(s*26,11,7.85f,6.9f);
+            Peak(s*14,26.5f,7.41f,s<0?6.6f:9);
+            Cottage(s*18,-23,2.9f,"5E3455");
             Peak(16.3f*s,15.8f,9.7f,s>0?12:9);
             Peak(8*s,18.4f,7.2f,s>0?6:10);
             Peak(19.4f*s,7.4f,5.12f,5.85f);

@@ -4,8 +4,8 @@ public partial class Diorama {
     static readonly Color Gold=new Color(1,.8f,.37f), Cream=new Color(1,.97f,.85f),
         Ink=new Color(.045f,.095f,.15f,.96f), Mint=new Color(.35f,.96f,.86f);
     static Font korean;
-    static readonly string[] Captions={"누각 발코니   /   베기 무제한","측면 망루   /   마나 100","두 탑 사이 다리   /   마나 100"};
-    static readonly string[] Names={"바람의 성문","등대 항구","설산 협곡"};
+    static readonly string[] Captions={"누각 발코니   /   베기 무제한","투창 연습   /   금빛 기둥","두 탑 사이 다리   /   마나 100"};
+    static readonly string[] Names={"바람의 성문","바람 언덕","설산 협곡"};
     float Unit=>Mathf.Min(Screen.width/1280f,Screen.height/760f);
     void MenuView(){
         var q=Quaternion.Euler(31,26+Mathf.Sin(Time.unscaledTime*.18f)*10,0);
@@ -54,7 +54,7 @@ public partial class Diorama {
                 Label(Captions[i],x+85,r.y+58,260,15,on?Ink:new Color(.76f,.83f,.86f));
                 if(GUI.Button(r,GUIContent.none,GUIStyle.none))ResetStage(i);
             }
-            Label("클릭 또는 숫자 키 1 · 2 · 3 으로 시작",x,y+585,375,15,Cream);
+            if(Button("자유 연습장   ·   등대 항구    [4]",x,y+557,352))ResetStage(3);
             if(Button(muted?"소리 켜기":"소리 끄기",x,y+612,119))ToggleMute();
             if(Button("종료",x+239,y+612,112))Application.Quit();
         }else if(won){
@@ -63,18 +63,35 @@ public partial class Diorama {
                 Label("코어 파괴 성공",w/2-209,h-128,418,26,Gold,true,true);
                 if(Button("메뉴",w/2-194,h-91,89))ResetStage(level,false);
                 if(Button("재시작",w/2-97,h-91,99))ResetStage(level);
-                if(Button(level==2?"처음부터":"다음 스테이지",w/2+11,h-91,182,true))ResetStage(level+1);
+                if(Button(level>=2?"처음부터":"다음 스테이지",w/2+11,h-91,182,true))ResetStage(level>=2?0:level+1);
             }
         }else{
             Panel(new Rect(22,18,258,83),Ink);
-            Label($"0{level+1}    {stage.name}",37,42,230,20,Cream,false,true);
+            Label(level==3?"연습    등대 항구":$"0{level+1}    {stage.name}",37,42,230,20,Cream,false,true);
             Label(level==0?"베기 무제한":$"마나   {mana} / 100",37,74,230,16,Mint);
             Panel(new Rect(37,90,222*(level==0?1:mana/100f),3),Mint);
             if(Button(muted?"소리 켜기":"소리 끄기",w-292,18,91))ToggleMute();
             if(Button("재시작 R",w-195,18,92))ResetStage(level);
             if(Button("메뉴 M",w-97,18,78))ResetStage(level,false);
-            string controls=mode==Mode.Aim?$"휠 또는 ↑ ↓   발사각 {sling.pitch:+0.0;-0.0;0}°      ·      위력 {sling.power:P0}      ·      놓아서 발사 20      ·      우클릭 취소":
+            if(mode==Mode.Aim){
+                Vector3 anchor=cam.WorldToScreenPoint(sling.rig.Mouth)/u;
+                bool left=anchor.x>184 && (anchor.x>w-184 || Vector3.Dot(sling.direction,cam.transform.right)>=0);
+                float x=Mathf.Clamp(anchor.x+(left?-176:62),14,w-130);
+                float y=Mathf.Clamp(h-anchor.y-69,110,h-211);
+                Panel(new Rect(x,y,114,130),Ink);
+                float Tick(float angle)=>y+113-96*Mathf.InverseLerp(Balance.MinPitch,Balance.MaxPitch,angle);
+                Panel(new Rect(x+19,y+17,2,96),Cream);
+                for(int k=-30;k<=50;k+=10)Panel(new Rect(x+19,Tick(k),k==0?17:9,2),k==0?Gold:Cream);
+                Panel(new Rect(x+10,Tick(sling.pitch)-2,24,5),Mint);
+                Label("발사각",x+33,y+25,76,14,Cream,true);
+                Label($"{sling.pitch:+0.0;-0.0;0}°",x+33,y+57,76,20,Mint,true,true);
+                Label("휠  ↑ ↓",x+33,y+88,76,15,Gold,true);
+                Label("W / S",x+33,y+108,76,13,Cream,true);
+            }
+            string controls=mode==Mode.Aim?$"휠 또는 W / S   각도 조절      ·      위력 {sling.power:P0}      ·      놓아서 발사 20      ·      우클릭 취소":
                 level==0?"드래그로 베기     ·     우클릭 회전 / 시전 취소     ·     휠 확대":"드래그  베기 15     ·     길게 눌러 새총 20 (휠로 각도)     ·     클릭  폭탄 30     ·     우클릭  회전 / 취소";
+            if(level==1 && mode==Mode.Idle && !sling.busy && mana>=Balance.Spear)
+                controls="오른쪽 언덕의 새총을 잡고 당기세요    ·    금빛 기둥을 조준하세요    ·    휠로 각도 조절";
             Panel(new Rect(w/2-406,h-66,812,48),Ink);
             Label(controls,w/2-401,h-43,802,17,Cream,true);
             if(Time.time<expires){

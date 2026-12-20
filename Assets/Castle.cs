@@ -19,7 +19,7 @@ public partial class Diorama {
     }
     void Build(){
         stage=JsonUtility.FromJson<Layout>(Resources.Load<TextAsset>("Towers").text).stages[level];
-        Surroundings();
+        if(level!=1)Surroundings();
         if(level==0){
             foreach(int i in new[]{-1,1}){
                 Tower(i*11,9,7+i,"C24123");
@@ -28,7 +28,8 @@ public partial class Diorama {
             }
             Rampart(0,9,18.85f,4);
             Rampart(0,-8,18.85f,5);
-        }else if(level==1)Harbor();
+        }else if(level==1)Hillside();
+        else if(level==3)Harbor();
         else AlpinePass();
         BuildGoal();
         Physics.SyncTransforms();
@@ -39,8 +40,7 @@ public partial class Diorama {
             Trim(post,0,.3f+2.89f*i,0,1.46f,.32f,1.48f,"75452D");
         var beam=Box(new Vector3(x,6.83f,.28f),new Vector3(4.3f,.86f,5.3f),"794234",post);
         Trim(beam,0,6.94f,0,4.46f,.15f,5.4f,"E7A033");
-        var hall=Box(new Vector3(x,8.25f,0),new Vector3(4,2,4),"FEE2AA",beam);
-        Windows(hall,8.22f,2.02f,true);
+        var hall=Room(x,7.26f,0,4,4,1.99f,beam,"Study");
         var crown=Roof(x,9.25f,0,5.45f,3.5f,"C33D25",hall);
         Pennant(crown,12.75f,"FFD051");
         return beam;

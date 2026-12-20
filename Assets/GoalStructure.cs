@@ -13,20 +13,22 @@ public partial class Diorama {
             var beam=Pavilion(x);
             deck=Box(new Vector3(x,6.96f,-3.51f),new Vector3(4.24f,.57f,2.29f),"915337",beam);
             Balcony(deck,7.25f,1.88f);
-            goal=new Vector3(x,8.39f,-3.56f);
+            goal=new Vector3(x,7.81f,-3.56f);
             testSupport=new Vector3(x,2,2);
         }else if(level==1){
+            HillTarget(x);
+        }else if(level==3){
             var baseStone=Box(new Vector3(x,.63f,1),new Vector3(3.7f,1.26f,3.7f),"AE7046");
-            var pier=Box(new Vector3(x,4.03f,1),new Vector3(2.28f,5.54f,2.3f),"D59C56",baseStone);
-            Windows(pier,5.42f,1.17f);
-            Trim(pier,0,1.64f,0,2.58f,.4f,2.62f,"77422E");
-            Trim(pier,0,6.35f,0,2.78f,.35f,2.8f,"855032");
+            Room(x,1.26f,1,2.28f,2.3f,5.54f,baseStone,"Watch");
+            // The river-facing brace carries the lookout floor and is exposed through the opening.
+            var pier=Box(new Vector3(x,4.03f,.015f),new Vector3(.81f,5.54f,.28f),"C57B37",baseStone);
+            Trim(pier,0,3.9f,-.18f,.6f,.6f,.07f,"F5BB4F").Rotate(0,0,45);
             deck=Box(new Vector3(x,7.22f,.48f),new Vector3(4.85f,.84f,5.1f),"865038",pier);
             Balcony(deck,7.64f,2.12f);
             for(int i=-1;i<=1;i++)
                 Box(new Vector3(x+i*1.54f,8.22f,2.47f),new Vector3(.92f,1.16f,.8f),"EAC28A",deck);
             Pennant(deck,8.93f,"2A9891");
-            goal=new Vector3(x,8.79f,-.69f);
+            goal=new Vector3(x,8.20f,-.69f);
             testSupport=new Vector3(x,3,1);
         }else{
             leftPier=BridgeTower(-5);
@@ -44,15 +46,16 @@ public partial class Diorama {
                 Trim(deck,0,6.36f,s*1.38f,6.48f,.14f,.14f,"F8B039");
                 Trim(s<0?leftPier:rightPier,-s*1.49f,6.24f,0,.88f,.53f,2.88f,"734335");
             }
-            goal=new Vector3(0,8.07f,0);
+            goal=new Vector3(0,7.51f,0);
             testSupport=new Vector3(-5,2.3f,0);
         }
-        var orb=Decor("Core",PrimitiveType.Cube,goal,Vector3.one*1.25f,"4DFFED",true);
+        var orb=Decor("Core",PrimitiveType.Cube,goal,Vector3.one*.625f,"4DFFED",true);
         orb.rotation=Quaternion.Euler(35,45,35);
         core=orb.gameObject.AddComponent<Core>();
         crystal=orb.gameObject.AddComponent<Rigidbody>();
         crystal.mass=2.8f;crystal.isKinematic=true;
         core.onBreak=Win;
+        StartCoroutine(CoreGlimmer());
     }
     void Balcony(Block floor,float top,float half){
         Trim(floor,0,top-.16f,0,half*2+.62f,.13f,floor.transform.localScale.z+.12f,"FFBF49");
@@ -68,9 +71,9 @@ public partial class Diorama {
         Trim(pier,0,.49f,0,3.62f,.96f,3.65f,"AC6F4E");
         Trim(pier,0,5.8f,0,3.52f,.32f,3.62f,"9D5135");
         Windows(pier,4.47f,1.65f);
-        var look=Box(new Vector3(x+Mathf.Sign(x)*.48f,7.82f,0),new Vector3(2.12f,3.64f,3.18f),"FDD8A1",pier);
-        foreach(int i in new[]{-1,1})Trim(look,0,7.79f,i*1.6f,.66f,1.61f,.1f,"A42F25");
-        var cap=Roof(look.transform.position.x,9.64f,0,3.77f,2.75f,"B6312C",look);
+        float outer=x+Mathf.Sign(x)*.48f;
+        var look=Room(outer,6,0,2.12f,3.18f,3.64f,pier,"Guard");
+        var cap=Roof(outer,9.64f,0,3.77f,2.75f,"B6312C",look);
         Pennant(cap,12.39f,"F99C27");
         return pier;
     }

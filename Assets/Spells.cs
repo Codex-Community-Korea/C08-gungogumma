@@ -6,18 +6,47 @@ public partial class Diorama {
     class Charge { public Transform t; public float until; public int level; }
     readonly List<Charge> bombs=new List<Charge>();
     void Knock(Block b,Vector3 force,Vector3 point){
+        if(!b.falling && b.wall<0 && !b.shard)collapsing.Add(b);
         b.Fall(force,point);
+        if(b==deck)b.breakAt=Time.time+.32f;
         foreach(var other in blocks)
             if(other&&!other.falling && other.support==b)
                 Knock(other,force*.49f,other.transform.position);
     }
-    IEnumerator Release(Block upper,Block lower, Vector3 dir){
+    // A flush polygon cannot slide sideways through the interlocking stones around it.
+    // Give it clearance along the visible wall normal and retain the screen-space stroke.
+    IEnumerator FreeStone(Block piece,int wall,Vector3 dir,Vector3 eye){
+        var col=piece.GetComponent<Collider>();
+        Vector3 center=col.bounds.center;
+        Vector3 normal=wallNormals[wall],toward=(eye-center).normalized;
+        if(Vector3.Dot(normal,toward)<0)normal=-normal;
+        Vector3 exit=(toward+normal).normalized;
+        Vector3 velocity=dir*Balance.WallSlashSpeed+Vector3.up*.65f;
+        float needed=Balance.WallExitSpeed-Vector3.Dot(velocity,normal);
+        if(needed>0)velocity+=exit*(needed/Vector3.Dot(exit,normal));
+        var adjacent=new List<Collider>();
+        foreach(var stone in ramparts[wall]){
+            var b=stone.block;
+            if(!b || !b.gameObject.activeSelf || (b.transform.position-center).sqrMagnitude>12)continue;
+            var other=b.GetComponent<Collider>();
+            Physics.IgnoreCollision(col,other,true);
+            adjacent.Add(other);
+        }
+        piece.Fall(velocity*piece.mass,center);
+        piece.body.angularVelocity=Vector3.Cross(normal,dir)*4.2f;
+        // Only neighbouring stones are exempt. The floor and other structures stay solid.
+        yield return new WaitForSeconds(Balance.WallClearTime);
+        if(col)foreach(var other in adjacent)if(other)Physics.IgnoreCollision(col,other,false);
+    }
+    IEnumerator Release(Block upper,Block lower, Vector3 dir,int wall){
+        Vector3 eye=cam.transform.position;
         upper.suspended=true;
         yield return new WaitForSeconds(Balance.Freeze);
-        if(lower && lower.wall>=0)Settle(lower.wall);
+        if(wall>=0)Settle(wall);
         if(upper){
             upper.suspended=false;
-            if(!upper.falling){
+            if(wall>=0 && !upper.falling)StartCoroutine(FreeStone(upper,wall,dir,eye));
+            else if(!upper.falling){
                 // Give a broad pier enough travel to slide off its own footprint.
                 var massCenter=upper.GetComponent<Collider>().bounds;
                 float span=Vector3.Scale(massCenter.size,dir).magnitude;
@@ -69,7 +98,7 @@ public partial class Diorama {
             }
             b.gameObject.SetActive(false);Destroy(b.gameObject);blocks.Remove(b);
             if(splits++<14)StartCoroutine(SlashLight(upper,hi,kick));
-            StartCoroutine(Release(upper,lower,kick));
+            StartCoroutine(Release(upper,lower,kick,b.wall));
         }
         if(splits>0){ Sound(cutSound,.84f); StartCoroutine(Thump()); }
     }
@@ -102,7 +131,10 @@ public partial class Diorama {
             foreach(var c in Physics.OverlapSphere(p,1+b.level,1)){
                 var part=c.GetComponent<Block>();
                 if(part&&part.wall>=0)walls.Add(part.wall);
-                if(part)Knock(part,((c.bounds.center-p).normalized+Vector3.up*.35f)*12*b.level,c.bounds.center);
+                if(!part)continue;
+                float strength=1-Mathf.Clamp01(Vector3.Distance(p,c.ClosestPoint(p))/(1+b.level))*.52f;
+                Vector3 impulse=((c.bounds.center-p).normalized+Vector3.up*.33f)*(3+b.level*2)*strength;
+                Shatter(part,p,impulse,3+b.level);
             }
             foreach(int id in walls)Settle(id);
         }

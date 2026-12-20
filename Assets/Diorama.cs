@@ -28,6 +28,7 @@ public partial class Diorama:MonoBehaviour {
         light.shadowStrength=.69f;
         RenderSettings.ambientMode=UnityEngine.Rendering.AmbientMode.Flat;
         RenderSettings.ambientLight=new Color(.34f,.38f,.45f);
+        if(level==1)distance=Mathf.Clamp(32/(cam.aspect*.354f)+17,66,97);
         Orbit();
         sling=gameObject.AddComponent<Sling>();sling.Setup(cam);
         sling.onImpact=SpearHit;
@@ -35,6 +36,7 @@ public partial class Diorama:MonoBehaviour {
         stroke=gameObject.AddComponent<LineRenderer>();stroke.sharedMaterial=Art.Paint("FFC54A");
         stroke.startWidth=stroke.endWidth=.025f;stroke.enabled=false;
         Build();
+        if(level==1)ReadyFork();
         if(!playing)MenuView();
         if(!Application.isEditor && System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-runePreview")>=0)
             StartCoroutine(PreviewFrames());
@@ -51,6 +53,17 @@ public partial class Diorama:MonoBehaviour {
             yield return new WaitForSecondsRealtime(.5f);
             Capture("Game");
             yield return new WaitForSecondsRealtime(.45f);
+            Vector2 from=cam.WorldToScreenPoint(new Vector3(-5.5f,5.2f,-8.25f));
+            Vector2 to=cam.WorldToScreenPoint(new Vector3(1.5f,.1f,-8.25f));
+            Cut(from,to);
+            var wallPieces=blocks.FindAll(b=>b&&b.suspended);
+            var origins=wallPieces.ConvertAll(b=>b.transform.position);
+            yield return new WaitForSeconds(.44f);
+            int moved=0;
+            for(int i=0;i<wallPieces.Count;i++)if(Vector3.Distance(wallPieces[i].transform.position,origins[i])>.45f)moved++;
+            Debug.Log($"PLAYER wall moved {moved}/{wallPieces.Count}");
+            Capture("PlayerSlash");
+            yield return new WaitForSecondsRealtime(.5f);
             yaw=0;Orbit();
             Vector2 p=cam.WorldToScreenPoint(testSupport);
             Cut(p-Vector2.right*36,p+Vector2.right*36);
@@ -63,25 +76,24 @@ public partial class Diorama:MonoBehaviour {
             previewStep=2;ResetStage(1);yield break;
         }
         yield return new WaitForSecondsRealtime(.5f);
-        Vector2 pad=cam.WorldToScreenPoint(new Vector3(-5,0,-14));
-        if(Place(pad)){
-            mode=Mode.Aim;
-            sling.AdjustPitch(-4);sling.Aim(Vector3.back,.78f);
-            yield return new WaitForSecondsRealtime(.25f);
-            Capture("PlayerAim");
-            yield return new WaitForSecondsRealtime(.4f);
-            mode=Mode.Idle;sling.Fire();
-            yield return new WaitForSecondsRealtime(1.5f);
-            Debug.Log("PLAYER pierce "+(sling.breaches==1 && sling.beyond && sling.beyond.GetComponent<Block>()));
-        }
+        Vector2 handle=cam.WorldToScreenPoint(sling.rig.Mouth);
+        Vector2 pull=handle+Vector2.right*(Balance.Tolerance+Screen.height*Balance.Pull*.78f);
+        Pointer(handle,true,true);Pointer(pull,false,true);
+        yield return new WaitForSecondsRealtime(.35f);
+        Capture("PlayerAim");
+        yield return new WaitForSecondsRealtime(.5f);
+        Pointer(pull,false,false);
+        yield return new WaitForSecondsRealtime(4);
+        Debug.Log("PLAYER tutorial "+(won && mana==80));
         Application.Quit();
     }
     void Orbit(){
-        var rot=Quaternion.Euler(35,yaw,0);
-        cam.transform.SetPositionAndRotation(new Vector3(0,2.4f,0)-rot*Vector3.forward*distance,rot);
+        TableView(distance>=74);
+        var rot=Quaternion.Euler(level==1?22:35,yaw,0);
+        cam.transform.SetPositionAndRotation(new Vector3(0,level==1?4.1f:2.4f,0)-rot*Vector3.forward*distance,rot);
     }
     public void ResetStage(int index,bool enter=true){
-        playing=enter;level=index%3;Time.timeScale=1;
+        playing=enter;level=index%4;Time.timeScale=1;
         SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
     }
     bool Pay(int amount){
@@ -90,7 +102,7 @@ public partial class Diorama:MonoBehaviour {
     }
     public bool Place(Vector2 screen){
         var ray=cam.ScreenPointToRay(screen);
-        if(!Physics.Raycast(ray,out var hit,130,1)||hit.normal.y<.55f||Mathf.Max(Mathf.Abs(hit.point.x),Mathf.Abs(hit.point.z))>Balance.Board/2)return false;
+        if(!Physics.Raycast(ray,out var hit,155,1)||hit.normal.y<.55f||Mathf.Max(Mathf.Abs(hit.point.x),Mathf.Abs(hit.point.z))>Balance.Board/2)return false;
         sling.Place(hit.point);return true;
     }
     public void CancelCast(){
@@ -102,18 +114,19 @@ public partial class Diorama:MonoBehaviour {
     void Update(){
         if(!playing){
             MenuView();
-            for(int i=0;i<3;i++)
+            for(int i=0;i<4;i++)
                 if(Input.GetKeyDown((KeyCode)((int)KeyCode.Alpha1+i))){ResetStage(i);return;}
             if(Input.GetKeyDown(KeyCode.Return)||Input.GetKeyDown(KeyCode.Space))ResetStage(level);
             return;
         }
         if(Input.GetKeyDown(KeyCode.M)){ResetStage(level,false);return;}
         if(Input.GetKeyDown(KeyCode.R)){ResetStage(level);return;}
+        TickFracture();
         if(won){
             float t=Time.unscaledTime-winTime;
             cam.fieldOfView=Mathf.Lerp(39,35,Mathf.Clamp01(t*4));
             cam.transform.rotation=Quaternion.Slerp(cam.transform.rotation,Quaternion.LookRotation(goal-cam.transform.position),Time.unscaledDeltaTime*4);
-            if(t>=1){Time.timeScale=1;if(Input.GetKeyDown(KeyCode.Space))ResetStage(level+1);}
+            if(t>=1){Time.timeScale=1;if(Input.GetKeyDown(KeyCode.Space))ResetStage(level>=2?0:level+1);}
             return;
         }
         TickBombs();
@@ -122,7 +135,8 @@ public partial class Diorama:MonoBehaviour {
         Pointer(Input.mousePosition,Input.GetMouseButtonDown(0),Input.GetMouseButton(0),
             Input.GetMouseButtonDown(1),Input.GetMouseButton(1),Input.GetKeyDown(KeyCode.Escape),
             Input.GetAxisRaw("Mouse X"),Input.mouseScrollDelta.y,
-            (Input.GetKey(KeyCode.UpArrow)?1:0)-(Input.GetKey(KeyCode.DownArrow)?1:0));
+            (Input.GetKey(KeyCode.UpArrow)||Input.GetKey(KeyCode.W)?1:0)-
+            (Input.GetKey(KeyCode.DownArrow)||Input.GetKey(KeyCode.S)?1:0));
     }
     internal void Pointer(Vector2 now,bool down,bool held,bool rightDown=false,bool rightHeld=false,
                           bool escape=false,float turn=0,float zoom=0,float tilt=0){
@@ -140,8 +154,10 @@ public partial class Diorama:MonoBehaviour {
         }
         if(mode==Mode.Idle){
             if(rightHeld){yaw+=turn*4;Orbit();return;}
-            distance=Mathf.Clamp(distance-zoom*2,25,80);Orbit();
-            if(down&&!sling.busy&&!OverButtons(now)){press=now;started=Time.time;mode=Mode.Wait;}
+            distance=Mathf.Clamp(distance-zoom*2,25,108);Orbit();
+            if(level==1 && !sling.busy && !sling.rig.gameObject.activeSelf && mana>=Balance.Spear)ReadyFork();
+            if(down&&!sling.busy&&!OverButtons(now)){press=now;started=Time.time;mode=Mode.Wait;
+                if(level==1 && mana>=Balance.Spear && OnFork(now))mode=Mode.Aim;}
             return;
         }
         Vector2 d=now-press;
@@ -156,6 +172,7 @@ public partial class Diorama:MonoBehaviour {
         if(mode==Mode.Aim){
             sling.AdjustPitch(zoom*Balance.WheelDegrees+tilt*32*Time.deltaTime);
             Vector3 pull=cam.transform.right*d.x+Vector3.ProjectOnPlane(cam.transform.forward,Vector3.up).normalized*d.y;
+            if(level==1 && sling.rig.transform.position==hillPad && Vector3.Angle(pull,Vector3.right)<8)pull=Vector3.right*pull.magnitude;
             sling.Aim(pull,Mathf.Max(0,d.magnitude-Balance.Tolerance)/(Screen.height*Balance.Pull));
         }
         if(mode==Mode.Cut){
