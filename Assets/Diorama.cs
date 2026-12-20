@@ -103,8 +103,10 @@ public partial class Diorama:MonoBehaviour {
         Capture("PlayerAim");
         yield return new WaitForSecondsRealtime(.5f);
         Pointer(pull,false,false);
-        yield return new WaitForSeconds(2.75f);
-        Debug.Log("PLAYER breach "+(Breached && !won && mana==80 && goldPier && !goldPier.falling));
+        yield return new WaitForSeconds(.64f);
+        Capture("PlayerFlight");
+        yield return new WaitForSeconds(2.11f);
+        Debug.Log("PLAYER breach "+(Breached && !won && mana==80 && !unlocked));
         Pointer(handle,false,false);
         handle=cam.WorldToScreenPoint(sling.rig.Mouth);
         pull=handle+Vector2.right*(Balance.Tolerance+Screen.height*Balance.Pull*.86f);
@@ -113,8 +115,16 @@ public partial class Diorama:MonoBehaviour {
         Capture("PlayerBreach");
         yield return new WaitForSecondsRealtime(.4f);
         Pointer(pull,false,false);
-        yield return new WaitForSecondsRealtime(5);
-        Debug.Log("PLAYER tutorial "+(won && mana==60));
+        yield return new WaitForSeconds(1.97f);
+        Debug.Log("PLAYER pin "+(unlocked && !won && !tipped && mana==60));
+        Capture("PlayerUnlocked");
+        yield return new WaitForSeconds(.45f);
+        Vector2 line=cam.WorldToScreenPoint(cordPoint),extent=Vector2.right*Screen.height*.03f;
+        Pointer(line-extent,true,true);Pointer(line+extent,false,true);Pointer(line+extent,false,false);
+        yield return new WaitForSecondsRealtime(1.07f);
+        Capture("PlayerLever");
+        yield return new WaitForSecondsRealtime(4);
+        Debug.Log("PLAYER tutorial "+(won && tipped && loaded && mana==45));
         previewStep=3;ResetStage(2);
     }
     void Orbit(){

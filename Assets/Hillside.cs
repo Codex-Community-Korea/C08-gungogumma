@@ -4,7 +4,6 @@ using System.Collections.Generic;
 namespace RuneSmash {
 public partial class Diorama {
     readonly Vector3 hillPad=new Vector3(26,12.52f,-2);
-    internal Block goldPier;
     void ReadyFork(){
         sling.Place(hillPad);
         sling.AdjustPitch(-6.5f-sling.pitch);
@@ -176,44 +175,37 @@ public partial class Diorama {
         }
     }
     void BellTower(){
-        const float x=-23.4f,z=-1.2f;
+        const float x=-23.4f,z=Lane;
         var baseStone=Box(new Vector3(x,4.69f,z),new Vector3(8.97f,.88f,8.68f),"AE7046");
-        var study=Room(x,5.13f,z,8.25f,8.12f,4.75f,baseStone,"Keep");
-        var floor=Box(new Vector3(x,10.19f,z),new Vector3(9.18f,.62f,9),"81543E",study);
-        Trim(floor,0,10.55f,0,9.42f,.23f,9.2f,"F3CD8B");
+        var study=Room(x,5.13f,z,8.25f,8.12f,2.47f,baseStone,"Keep");
+        var floor=Box(new Vector3(x,7.91f,z),new Vector3(9.18f,.62f,9),"81543E",study);
+        Trim(floor,0,8.27f,0,9.42f,.23f,9.2f,"F3CD8B");
         // An open arcaded bell chamber and a tiered slate spire.
         Block bearing=null;
         for(int side=-1;side<=1;side+=2)for(int j=-1;j<=1;j+=2){
-            var column=Box(new Vector3(x+3.24f*side,13.02f,z+j*3.16f),new Vector3(.83f,5.04f,.83f),"F2C387",floor);
-            Trim(column,0,10.98f,0,1.21f,.84f,1.21f,"D49D63");
-            Trim(column,0,14.96f,0,1.45f,.53f,1.41f,"F4AB34");
+            var column=Box(new Vector3(x+3.24f*side,14.03f,z+j*3.16f),new Vector3(.83f,11.62f,.83f),"F2C387",floor);
+            Trim(column,0,8.69f,0,1.21f,.84f,1.21f,"D49D63");
+            Trim(column,0,19.36f,0,1.45f,.53f,1.41f,"F4AB34");
             Trim(column,0,12.06f,0,1.04f,.26f,1.04f,"FFCB3B");
             bearing=column;
         }
-        var cap=Box(new Vector3(x,15.81f,z),new Vector3(8.13f,.54f,8.13f),"713721",bearing);
+        var cap=Box(new Vector3(x,20.11f,z),new Vector3(8.13f,.54f,8.13f),"713721",bearing);
         for(int i=-5;i<=5;i++){
             float a=i*.285f;
             foreach(int sign in new[]{-1,1}){
-                float offset=2.86f*Mathf.Sin(a),y=13.24f+2.22f*Mathf.Cos(a);
+                float offset=2.86f*Mathf.Sin(a),y=19.04f+.73f*Mathf.Cos(a);
                 string shade=i%2==0?"F7CE90":"E9B576";
-                Trim(cap,offset,y,3.13f*sign,.88f,.95f,.76f,shade);
+                if(sign>0 || Mathf.Abs(i)>2)Trim(cap,offset,y,3.13f*sign,.88f,.95f,.76f,shade);
                 Trim(cap,3.13f*sign,y,offset,.76f,.95f,.88f,shade);
             }
         }
-        var cord=Box(new Vector3(x,14.87f,z),new Vector3(.21f,1.34f,.21f),"693121",cap);
-        void Bell(float y,float r,float h,string paint){
-            var part=Decor("Bell",Cylinder,new Vector3(x,y,z),new Vector3(r,h*.5f,r),paint);
-            part.SetParent(cord.transform,true);
-        }
-        Bell(13.03f,2.37f,2.39f,"D48A22");Bell(14.26f,1.67f,.42f,"FFCB3B");
-        Bell(12.14f,2.92f,.49f,"F4A618");Bell(11.79f,3.4f,.24f,"FFCB3B");
-        Bell(11.48f,.52f,.42f,"77432A");
-        var roof=Roof(x,16.08f,z,9.5f,5.71f,"354666",cap);
-        Pennant(roof,21.79f,"B74627");
+        HangBell(x,cap);
+        var roof=Roof(x,20.38f,z,9.5f,5.71f,"354666",cap);
+        Pennant(roof,26.09f,"B74627");
         foreach(int side in new[]{-1,1}){
-            Trim(floor,side*3,8.12f,-4.63f,1.5f,4.11f,.18f,"B74627");
+            Trim(floor,side*3,6.68f,-4.63f,1.5f,2.62f,.18f,"B74627");
             Trim(floor,side*3,6.26f,-4.76f,1.54f,.28f,.17f,"FFCB3B");
-            Trim(floor,side*3,8.07f,-4.81f,.65f,.73f,.19f,"FFCB3B");
+            Trim(floor,side*3,7.07f,-4.81f,.65f,.73f,.19f,"FFCB3B");
         }
         for(int i=0;i<8;i++){
             float px=-34.5f+i*.84f;
@@ -254,19 +246,6 @@ public partial class Diorama {
         Prop("Pennon pole",30.57f,15.04f,1,.18f,6.64f,.19f,"77432A");
         for(int i=0;i<8;i++)
             Prop("Pennon",30.83f+.39f*i,17.66f+.14f*Mathf.Sin(i),1+.22f*Mathf.Sin(i),.43f,1.36f-i*.143f,.19f,i==1?"FFCB3B":"B74627");
-    }
-    void HillTarget(float x){
-        goldPier=Box(new Vector3(x,7.65f,-2),new Vector3(2.21f,6.8f,2.63f),"F4A618");
-        for(int i=0;i<6;i++)Trim(goldPier,0,4.66f+i*1.19f,0,2.43f,.12f,2.84f,"B96C13");
-        foreach(int sign in new[]{-1,1})Trim(goldPier,0,7.65f+3*sign,0,2.77f,.69f,3.13f,"FFCB3B");
-        Trim(goldPier,0,7.47f,-1.42f,1.83f,2.31f,.18f,"77432A");
-        Trim(goldPier,0,7.47f,-1.56f,1.22f,1.71f,.17f,"FFD465");
-        Trim(goldPier,0,7.47f,-1.65f,.61f,.79f,.13f,"FFF6A1");
-        deck=Box(new Vector3(x,11.46f,-2),new Vector3(5.22f,.82f,5.07f),"81543E",goldPier);
-        Trim(deck,0,11.88f,0,5.33f,.22f,5.21f,"F5D19A");
-        for(int i=-1;i<=1;i++)foreach(int side in new[]{-1,1})
-            Trim(deck,i*1.84f,12.32f,2.12f*side,1.06f,.77f,.83f,"F6D59F");
-        goal=new Vector3(x,13.41f,-2);testSupport=new Vector3(x,7.5f,-2);
     }
     void Rock(float x,float y,float z,float w,float h,float d,int id){
         var rock=new GameObject("Limestone").transform;rock.SetParent(transform);

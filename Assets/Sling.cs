@@ -10,6 +10,14 @@ namespace RuneSmash
         public const float FlightRate=1.5f, Step=.018f/FlightRate, Radius=.09f;
         public static readonly Vector3 Gravity = Vector3.down*(3.4f*FlightRate*FlightRate);
         internal TrailRenderer trail;
+        Material wakePaint;
+        void OnDestroy(){if(wakePaint)Destroy(wakePaint);}
+        void Wake(Vector3 p){
+            trail.transform.position=p;
+            float depth=Vector3.Dot(p-view.transform.position,view.transform.forward);
+            float width=2*Mathf.Tan(view.fieldOfView*Mathf.Deg2Rad*.5f)*depth*19f/800f;
+            trail.widthMultiplier=Mathf.Clamp(width,.21f,3.6f);
+        }
         public const int Steps=216;
         public RuneFork rig;
         public Camera view;
@@ -25,6 +33,7 @@ namespace RuneSmash
         public bool busy;
         public System.Action<RaycastHit,Vector3> onImpact;
         public Collider predicted, actual;
+        internal Collider pin;
         public Vector3 forecast, impact;
         readonly List<Transform> dots=new List<Transform>();
         readonly List<Transform> marks=new List<Transform>();
@@ -38,9 +47,11 @@ namespace RuneSmash
             trail=new GameObject("Spear wake").AddComponent<TrailRenderer>();
             trail.transform.SetParent(transform);
             trail.emitting=false;
-            trail.sharedMaterial=Art.Paint("4DFFED");
-            trail.time=.18f;trail.minVertexDistance=.035f;
-            trail.startWidth=.27f;trail.endWidth=0;
+            wakePaint=new Material(Resources.Load<Shader>("SpearWake"));
+            trail.sharedMaterial=wakePaint;
+            trail.time=.34f;trail.minVertexDistance=.035f;
+            trail.widthCurve=new AnimationCurve(new Keyframe(0,1),new Keyframe(.35f,.77f),new Keyframe(1,0));
+            trail.startColor=Color.white;trail.endColor=new Color(1,1,1,.12f);
             trail.numCapVertices=4;trail.numCornerVertices=3;
             trail.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
             trail.receiveShadows=false;
@@ -133,7 +144,7 @@ namespace RuneSmash
                 }
             }
             for(int i=count;i<dots.Count;i++)if(dots[i].gameObject.activeSelf)dots[i].gameObject.SetActive(false);
-            reticle.gameObject.SetActive(predicted!=null && predicted.GetComponent<Block>());
+            reticle.gameObject.SetActive(predicted!=null && (predicted==pin || predicted.GetComponent<Block>()));
         }
         public void Fire(){
             if(busy||power<=.01f){if(!busy)Cancel();return;}
@@ -157,7 +168,7 @@ namespace RuneSmash
                 yield return null;
             }
             rig.Tension(rest);
-            trail.transform.position=rest;trail.Clear();trail.emitting=true;
+            Wake(rest);trail.Clear();trail.emitting=true;
             // The tip follows the same sampled path that was used by the sight.
             int next=0,wall=-1;
             tipPosition=start;
@@ -179,7 +190,7 @@ namespace RuneSmash
                 }
                 var tangent=(velocity+Gravity*time).normalized;
                 rig.spear.SetPositionAndRotation(At(time)+tangent*Mathf.Max(0,RuneFork.SpearLength-.27f-time*velocity.magnitude)-tangent*RuneFork.SpearLength, Quaternion.LookRotation(tangent));
-                trail.transform.position=rig.spear.position+tangent*.38f;
+                Wake(rig.spear.position+tangent*.38f);
                 if(time<.25f)rig.Tension(rest+direction*(.24f*Mathf.Sin(time*70)*Mathf.Exp(-15*time)));
                 yield return null;
             }

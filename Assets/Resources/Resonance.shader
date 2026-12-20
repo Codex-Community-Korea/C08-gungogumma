@@ -25,7 +25,7 @@ Shader "RuneSmash/Resonance" {
             float ribbon(float d,float width) {return 1-smoothstep(width,width+1.2,abs(d));}
             half4 frag(Varyings i):SV_Target {
                 float2 p=i.uv*_Stage.y;
-                float age=_Stage.x, halfLen=_Stage.z, win=_Stage.w;
+                float age=_Stage.x, halfLen=_Stage.z, win=saturate(_Stage.w);
                 float2 q=p/float2(1+halfLen*.006,win>.5?1:.61);
                 float r=length(q);
                 float a=atan2(q.y,q.x+.00001);
@@ -55,8 +55,9 @@ Shader "RuneSmash/Resonance" {
                     float bead=length(p-float2(head,0));
                     white+=exp(-bead*.18)*(1-smoothstep(.1,.22,age));
                 }
-                float radius=lerp(18,win>.5?143:96,wave);
-                float front=smoothstep(.45,.53,age)*edge;
+                float radius=lerp(18,win>.5?93:clamp(halfLen*1.4,25,86),wave);
+                float front=smoothstep(.45,.53,age)*edge*step(-.5,_Stage.w);
+                if(win<.5)front*=smoothstep(.19,.72,abs(q.y)/max(1,r));
                 float rings=ribbon(r-radius,2.2)+.64*ribbon(r-radius*.74,1.2);
                 outline+=front*ribbon(r-radius,4.25)*.75;
                 ink+=rings*front;
@@ -76,7 +77,8 @@ Shader "RuneSmash/Resonance" {
                     glow+=exp(-r*.022)*edge;
                     outline+=ribbon(r-(55-age*34),1.75)*hold;
                     ink+=ribbon(r-(55-age*34),.9)*hold;
-                    glow*=smoothstep(8,29,r)+pulse;
+                    glow*=smoothstep(22,49,r)+pulse;
+                    white*=smoothstep(18,42,r)+pulse*.28;
                 }
                 float3 rgb=lerp(blue,deep,saturate(outline));
                 rgb=lerp(rgb,ice,saturate(ink));

@@ -3,77 +3,110 @@ using UnityEngine;
 namespace RuneSmash {
 public partial class Diorama {
     Mesh crystalMesh;
-    Material aura;
-    Transform gleam, gemFace;
+    readonly Mesh[] crystalQuarters=new Mesh[4];
+    Material sapphire, aura;
+    Transform gemFace;
     Light radiance;
     float gemSize;
-    Transform Gemstone(){
-        var g=new GameObject("Star sapphire");
-        g.transform.SetParent(transform);g.transform.position=goal;
-        gemFace=new GameObject("Kite cut").transform;gemFace.SetParent(g.transform,false);
-        gemSize=level==1?1.14f:level==0?.79f:.7f;
-        var v=new List<Vector3>();
-        string[] colors={"185899","49A8FF","CCFFFF","0D789E","1BD5DB","4DFFED","00AEC9"};
-        var triangles=new List<int>[colors.Length];
-        for(int i=0;i<triangles.Length;i++)triangles[i]=new List<int>();
-        void Face(Vector3 a,Vector3 b,Vector3 c,int m){
-            if(Vector3.Dot(Vector3.Cross(b-a,c-a),a+b+c)<0)(b,c)=(c,b);
-            triangles[m].Add(v.Count);v.Add(a*gemSize);
-            triangles[m].Add(v.Count);v.Add(b*gemSize);
-            triangles[m].Add(v.Count);v.Add(c*gemSize);
+    // Each band runs clockwise around four straight edges. A separate vertex per face
+    // keeps the hard edges of the crown, polished girdle and deep pavilion.
+    sealed class Facets {
+        readonly List<Vector3> points=new();
+        readonly List<Vector2> finish=new();
+        readonly List<int> triangles=new();
+        public void Tri(Vector3 a,Vector3 b,Vector3 c,int kind,Vector3 outward){
+            if(Vector3.Dot(Vector3.Cross(b-a,c-a),outward)<0)(b,c)=(c,b);
+            int first=points.Count;
+            points.Add(a);points.Add(b);points.Add(c);
+            for(int i=0;i<3;i++){triangles.Add(first+i);finish.Add(new Vector2(kind,0));}
         }
-        // Four inward-curved sides, a blue girdle, alternating bevels and a raised table.
-        Vector3[] tips={Vector3.up,Vector3.right*.85f,Vector3.down*1.16f,Vector3.left*.85f,Vector3.up};
-        for(int i=0;i<4;i++){
-            Vector3 Edge(float t,float width,float depth){
-                Vector3 p=Vector3.Lerp(tips[i],tips[i+1],t)*(1-1.14f*t*(1-t));
-                return p*width+Vector3.back*depth;
+        public Mesh Bake(string name){
+            Mesh mesh=new Mesh{name=name};
+            mesh.SetVertices(points);mesh.SetUVs(0,finish);mesh.SetTriangles(triangles,0);
+            mesh.RecalculateNormals();mesh.RecalculateBounds();
+            return mesh;
+        }
+    }
+    void CutSapphire(){
+        Vector3[] tips={Vector3.up*1.135f,Vector3.right*.758f,Vector3.down*1.135f,Vector3.left*.758f};
+        const int span=4;
+        // Local radius, Z. The front and back have different cuts.
+        Vector2[] rings={new(.41f,-.52f),new(.72f,-.389f),new(.96f,-.133f),
+            new(1,-.052f),new(1,.052f),new(.94f,.154f),new(.61f,.421f),new(.26f,.57f)};
+        int[] grades={1,2,3,4,3,2,1};
+        var front=Vector3.back*.603f*gemSize;
+        var back=Vector3.forward*.65f*gemSize;
+        var all=new Facets();
+        Vector3 Vertex(int k,int ring){
+            k=(k+4*span)%(4*span);
+            int i=k/span;
+            float t=k%span/(float)span;
+            var cut=rings[ring];
+            float notch=ring<2 || ring>5?-.19f:0;
+            Vector3 p=Vector3.Lerp(tips[i],tips[(i+1)%4],t)*cut.x*(1-notch*t*(1-t));
+            p.z=cut.y*(1+(k%2==1 && (ring==1||ring==6)?.093f:0));
+            return p*gemSize;
+        }
+        for(int tip=0;tip<4;tip++){
+            var piece=new Facets();
+            void Face(Vector3 a,Vector3 b,Vector3 c,int kind){
+                Vector3 normal=a+b+c;
+                all.Tri(a,b,c,kind,normal);piece.Tri(a,b,c,kind,normal);
             }
-            for(int j=0;j<6;j++){
-                float a=j/6f,b=(j+1)/6f;
-                void Band(float outer,float z,float inner,float h,int c,int d){
-                    Face(Edge(a,outer,z),Edge(b,outer,z),Edge(a,inner,h),c);
-                    Face(Edge(a,inner,h),Edge(b,inner,h),Edge(b,outer,z),d);
+            int first=tip*span-span/2,last=first+span;
+            for(int k=first;k<last;k++){
+                Face(front,Vertex(k,0),Vertex(k+1,0),0);
+                for(int r=0;r<rings.Length-1;r++){
+                    var a=Vertex(k,r);var b=Vertex(k+1,r);
+                    var c=Vertex(k+1,r+1);var d=Vertex(k,r+1);
+                    if(k%2==0){Face(a,b,c,grades[r]);Face(c,d,a,grades[r]);}
+                    else{Face(a,b,d,grades[r]);Face(b,c,d,grades[r]);}
                 }
-                Band(1,0,.93f,.052f,0,0);
-                Band(.93f,.052f,.81f,.106f,1,i%2==0?2:1);
-                Band(.81f,.106f,.57f,.246f,i>=2?2:3,i>=2?5:6);
-                Band(.57f,.246f,.52f,.258f,0,3);
-                Face(Edge(a,.52f,.258f),Edge(b,.52f,.258f),Vector3.back*.295f,i>=2?5:4);
-                Face(Edge(a,1,0),Edge(b,1,0),Vector3.forward*.45f,i%2==0?3:6);
+                Face(back,Vertex(k,7),Vertex(k+1,7),2);
             }
+            // Close only the newly exposed radial cut faces, never the intact crystal.
+            foreach(int k in new[]{first,last}){
+                Vector3 outside=Vector3.Cross(Vector3.forward,Vertex(k,3))*(k==first?1:-1);
+                var prev=front;
+                for(int j=0;j<=rings.Length;j++){
+                    var next=j==rings.Length?back:Vertex(k,j);
+                    piece.Tri(Vector3.zero,prev,next,5,outside);
+                    prev=next;
+                }
+            }
+            crystalQuarters[tip]=piece.Bake("Sapphire tip "+tip);
         }
-        crystalMesh=new Mesh{name="Sapphire",subMeshCount=colors.Length};crystalMesh.SetVertices(v);
-        for(int i=0;i<colors.Length;i++)crystalMesh.SetTriangles(triangles[i],i);
-        crystalMesh.RecalculateNormals();crystalMesh.RecalculateBounds();
-        gemFace.gameObject.AddComponent<MeshFilter>().sharedMesh=crystalMesh;
-        gemFace.gameObject.AddComponent<MeshRenderer>().sharedMaterials=System.Array.ConvertAll(colors,Art.Paint);
-        var setting=Art.Part(gemFace,"Gold setting",PrimitiveType.Cube,"FFC54A");
-        setting.localPosition=Vector3.up*1.08f*gemSize;
-        setting.localScale=new Vector3(.18f,.24f,.19f)*gemSize;
-        var link=Art.Part(gemFace,"Blue clasp",PrimitiveType.Cube,"49A8FF");
-        link.localPosition=Vector3.up*.926f*gemSize;
-        link.localScale=new Vector3(.29f,.16f,.26f)*gemSize;
-        // The visual faces the player while held. Camera movement never pushes the physical core.
+        crystalMesh=all.Bake("Four point sapphire");
+    }
+
+    Transform Gemstone(){
+        var g=new GameObject("Lozenge sapphire");
+        g.transform.SetParent(transform);g.transform.position=goal;
+        g.transform.rotation=Quaternion.Euler(9,-17,0);
+        gemSize=level==1?1.14f:level==0?.79f:.7f;
+        CutSapphire();
+        sapphire=new Material(Resources.Load<Shader>("Sapphire"));
+        Transform Mount(string name,Mesh mesh,Transform parent){
+            var part=new GameObject(name);
+            part.transform.SetParent(parent,false);
+            part.AddComponent<MeshFilter>().sharedMesh=mesh;
+            part.AddComponent<MeshRenderer>().sharedMaterial=sapphire;
+            return part.transform;
+        }
+        gemFace=Mount("Lozenge cut",crystalMesh,g.transform);
         var col=g.AddComponent<MeshCollider>();col.sharedMesh=crystalMesh;col.convex=true;
         radiance=g.AddComponent<Light>();radiance.type=LightType.Point;
         radiance.color=new Color(.11f,.94f,1);radiance.range=4.2f;radiance.shadows=LightShadows.None;
-        gleam=Art.Part(g.transform,"Heart light",PrimitiveType.Quad,"4DFFED");
-        aura=new Material(Resources.Load<Shader>("HeartGlow"));
-        var glow=gleam.GetComponent<Renderer>();glow.sharedMaterial=aura;
+        var shell=Art.Part(g.transform,"Crystal radiance",PrimitiveType.Sphere,"4DFFED");
+        shell.localScale=Vector3.one*gemSize*4.9f;
+        aura=new Material(Resources.Load<Shader>("SapphireGlow"));
+        var glow=shell.GetComponent<Renderer>();glow.sharedMaterial=aura;
         glow.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
         return g.transform;
     }
     void LateUpdate(){
-        if(!gleam || won)return;
+        if(!radiance || won)return;
         float beat=.5f+.5f*Mathf.Sin(Time.time*4.7f);
-        float visibleScale=Mathf.Clamp(UnitsForPixels(core.transform.position,14)/gemSize,1,3.65f);
-        gemFace.localScale=Vector3.one*visibleScale;
-        gemFace.rotation=cam.transform.rotation*Quaternion.Euler(0,9*Mathf.Sin(Time.time*1.6f),-33);
-        Vector3 sight=(cam.transform.position-core.transform.position).normalized;
-        gleam.SetPositionAndRotation(core.transform.position+sight*gemSize*.5f*visibleScale,cam.transform.rotation);
-        gleam.localScale=Vector3.one*gemSize*visibleScale*(5.55f+.86f*beat);
-        aura.SetFloat("_Energy",.65f+beat*.48f);
         radiance.intensity=.47f+beat*.43f;
     }
 }

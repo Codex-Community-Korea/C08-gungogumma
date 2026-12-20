@@ -115,6 +115,7 @@ public partial class Diorama {
     }
     public int holes;
     void SpearHit(RaycastHit hit,Vector3 force){
+        if(level==1 && hit.collider==sling.pin){EjectPin(hit,force);return;}
         var b=hit.collider.GetComponent<Block>();
         if(!b)return;
         if(b.wall<0 || b.falling){

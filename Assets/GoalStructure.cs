@@ -51,7 +51,7 @@ public partial class Diorama {
         core=orb.gameObject.AddComponent<Core>();
         crystal=orb.gameObject.AddComponent<Rigidbody>();
         crystal.mass=2.8f;crystal.isKinematic=true;
-        core.onBreak=Win;
+        core.onBreak=()=>{if(level!=1 || tipped)Win();};
 
     }
     void Balcony(Block floor,float top,float half){
@@ -92,6 +92,9 @@ public partial class Diorama {
     }
     void UpdateGoal(){
         if(!core || won)return;
+        if(level==1){
+            goal=core.transform.position;return;
+        }
         if(level==4 && !bridgeFailed && deck && !deck.falling){
             bool left=!leftPier||leftPier.falling,right=!rightPier||rightPier.falling;
             if(left||right){
@@ -103,10 +106,10 @@ public partial class Diorama {
         if(crystal.isKinematic && (!deck||deck.falling)){
             crystal.isKinematic=false;
             crystal.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;
-            // The river balcony and the gate platform tip outwards when their support fails.
+            // The bridge and the gate platform tip outwards when their support fails.
             // Spill the loose gem over the lip so a bed of fresh rubble cannot cushion every hit.
-            if(level==1 || level==2 || (level==4 && bridgeFailed)){
-                Vector3 spill=level==1?new Vector3(3.85f,1.32f,-.62f):level==2?new Vector3(-1.2f,1.6f,-5.8f):new Vector3(0,1.06f,-5.6f);
+            if(level==2 || (level==4 && bridgeFailed)){
+                Vector3 spill=level==2?new Vector3(-1.2f,1.6f,-5.8f):new Vector3(0,1.06f,-5.6f);
                 crystal.linearVelocity=spill;
                 crystal.angularVelocity=Vector3.Cross(Vector3.up,spill);
             }

@@ -4,7 +4,7 @@ public partial class Diorama {
     static readonly Color Gold=new Color(1,.8f,.37f), Cream=new Color(1,.97f,.85f),
         Ink=new Color(.045f,.095f,.15f,.96f), Mint=new Color(.35f,.96f,.86f);
     static Font korean;
-    static readonly string[] Captions={"탑 쓰러뜨리기   /   베기 무제한","협곡 공성전   /   투창 20","낙석과 성문   /   마나 100"};
+    static readonly string[] Captions={"탑 쓰러뜨리기   /   베기 무제한","잠금핀과 종   /   지렛대 퍼즐","낙석과 성문   /   마나 100"};
     static readonly string[] Names={"마법사의 탑","폭포의 종탑","바위 고개"};
     float Unit=>Mathf.Min(Screen.width/1280f,Screen.height/760f);
     void MenuView(){
@@ -94,9 +94,14 @@ public partial class Diorama {
                 level==0?(toppling?"탑이 무너집니다    ·    코어가 떨어지는 곳을 지켜보세요":"탑 아래 금빛 띠 사이를 가로로 드래그하세요     ·     우클릭 회전 / 취소     ·     휠 확대"):"드래그  베기 15     ·     길게 눌러 새총 20 (휠로 각도)     ·     클릭  폭탄 30     ·     우클릭  회전 / 취소";
             if(level==2 && mode==Mode.Idle)
                 controls="보라색 룬 클릭  폭탄 30    ·    바위를 굴려 성문 옆 나무 받침을 부수세요";
-            if(level==1 && mode==Mode.Idle && !sling.busy && mana>=Balance.Spear)
-                controls=Breached?"방벽 돌파    ·    조금 더 당겨 금빛 기둥을 노리세요    ·    휠로 각도 조절":
-                    "언덕의 새총을 오른쪽으로 당겨 다리 끝 방벽을 부수세요    ·    휠로 각도 조절";
+            if(level==1 && mode==Mode.Idle && !sling.busy){
+                controls=tipped?"종이 지렛대를 눌렀습니다":!unlocked && mana<Balance.Spear?"투창에 20마나가 필요합니다    ·    R 재시작":
+                    unlocked && !loaded && mana<Balance.Cut?"베기에 15마나가 필요합니다    ·    R 재시작":
+                    unlocked && !loaded?"잠금이 풀렸습니다    ·    종 위의 붉은 밧줄을 가로로 베세요":
+                    loaded && !unlocked?"종이 걸렸습니다    ·    투창으로 지렛대의 금빛 잠금핀을 빼세요":
+                    unlocked?"지렛대가 움직입니다":Breached?"금빛 잠금핀은 창으로만 빠집니다    ·    붉은 밧줄은 베기로 끊을 수 있습니다":
+                    "다리 끝 성문을 뚫어 숨겨진 장치를 찾으세요    ·    새총을 오른쪽으로 당겨 발사";
+            }
             Panel(new Rect(w/2-406,h-66,812,48),Ink);
             Label(controls,w/2-401,h-43,802,17,Cream,true);
             if(Time.time<expires){

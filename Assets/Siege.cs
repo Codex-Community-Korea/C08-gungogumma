@@ -15,7 +15,7 @@ public partial class Diorama {
         }
         if(debris)Destroy(debris.gameObject);
     }
-    // The gate and its return wall stand independently of the core's gold pier.
+    // The gate and its return wall stand independently of the lever mechanism.
     void RiverFort(){
         const float x=-9.3f;
         BridgeSpan();

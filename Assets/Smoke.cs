@@ -173,9 +173,36 @@ public class Smoke : MonoBehaviour {
         d=FindAnyObjectByType<Diorama>();c=d.cam;
         d.bypassLens=true;Capture(c,"WizardRaw");d.bypassLens=false;Capture(c,"Wizard");
         var cutaway=new GameObject("Jewel detail").AddComponent<Camera>();
-        cutaway.transform.rotation=c.transform.rotation;
-        cutaway.transform.position=d.core.transform.position-c.transform.forward*5;
-        cutaway.fieldOfView=34;Capture(cutaway,"Jewel");Destroy(cutaway.gameObject);
+        var cut=d.core.transform.Find("Lozenge cut");
+        var stone=cut.GetComponent<MeshFilter>().sharedMesh;
+        Require(stone==d.core.GetComponent<MeshCollider>().sharedMesh && stone.bounds.size.z>stone.bounds.size.x*.65f,
+            "solid crystal mesh");
+        Quaternion jewelRotation=cut.rotation;
+        var jewelMeshes=cut.GetComponentsInChildren<MeshFilter>();
+        // Keep an untransformed mesh snapshot next to the smoke-test camera captures.
+        using(var writer=new BinaryWriter(File.Create("../JewelMesh.bin"))){
+            foreach(var part in jewelMeshes){
+                Mesh m=part.sharedMesh;
+                var pts=m.vertices;var ns=m.normals;var uv=m.uv;
+                writer.Write(m.vertexCount);
+                for(int k=0;k<pts.Length;k++){
+                    writer.Write(pts[k].x);writer.Write(pts[k].y);writer.Write(pts[k].z);
+                    writer.Write(ns[k].x);writer.Write(ns[k].y);writer.Write(ns[k].z);
+                    writer.Write((int)uv[k].x);
+                }
+            }
+        }
+        d.SlashView(90,64);yield return null;yield return null;
+        Require(Quaternion.Angle(jewelRotation,cut.rotation)<.01f && cut.localScale==Vector3.one,"world-fixed jewel on orbit");
+        d.SlashView(0,64);yield return null;
+        cutaway.fieldOfView=34;
+        void Detail(string name,float yaw){
+            cutaway.transform.rotation=cut.rotation*Quaternion.Euler(0,yaw,0);
+            cutaway.transform.position=cut.position-cutaway.transform.forward*5;
+            Capture(cutaway,name);
+        }
+        Detail("Jewel",0);Detail("JewelAngle",43);Detail("JewelSide",90);Detail("JewelBack",180);
+        Destroy(cutaway.gameObject);
         Vector2 post=c.WorldToScreenPoint(d.testSupport);
         d.Cut(post-Vector2.right*sw*7,post+Vector2.right*sw*7);
         Require(d.toppling,"tower cut");
@@ -212,6 +239,7 @@ public class Smoke : MonoBehaviour {
                 roomCam.transform.LookAt(new Vector3(-23.4f,7.16f,-1.2f));
                 roomCam.fieldOfView=45;
                 Capture(roomCam,"Study");Destroy(roomCam.gameObject);
+                Require(Vector3.Distance(d.core.transform.position,new Vector3(-16,13.57f,-2))<.1f,"gem on lever seat");
                 var fork=d.sling;
                 Vector2 handle=c.WorldToScreenPoint(fork.rig.Mouth);
                 Vector2 draw=handle+Vector2.right*(Balance.Tolerance+c.pixelHeight*Balance.Pull*.60f);
@@ -224,19 +252,28 @@ public class Smoke : MonoBehaviour {
                 d.Pointer(draw,false,false);
                 Require(fork.busy && d.mana==80,"first shot cost");
                 yield return new WaitForSeconds(2.75f);
-                Require(d.Breached && !d.won && d.goldPier && !d.goldPier.falling,"gold pier remains");
+                Require(d.Breached && !d.won && !d.unlocked,"pin remains locked");
                 d.Pointer(handle,false,false);
                 handle=c.WorldToScreenPoint(fork.rig.Mouth);
                 draw=handle+Vector2.right*(Balance.Tolerance+c.pixelHeight*Balance.Pull*.86f);
                 d.Pointer(handle,true,true);d.Pointer(draw,false,true);
                 Debug.Log("CHECK second aim "+fork.forecast+" at "+fork.predicted);
                 Capture(c,"GateOpen");
-                Require(fork.predicted && fork.predicted.GetComponent<Block>()==d.goldPier,"second shot at gold pillar");
+                Require(fork.predicted && fork.predicted==fork.pin,"second shot at pin");
                 d.Pointer(draw,false,false);
                 Require(fork.busy && d.mana==60,"second shot cost");
                 var predicted=fork.forecast;
                 yield return new WaitForSeconds(1.7f);
                 Require(!fork.busy && Vector3.Distance(fork.impact,predicted)<.25f,"siege point of impact");
+                Require(d.unlocked && !d.won && !d.tipped && !d.loaded,"pin alone cannot win");
+                Vector2 line=c.WorldToScreenPoint(d.cordPoint),extent=Vector2.right*c.pixelHeight*.03f;
+                Capture(c,"Unlocked");
+                d.Pointer(line-extent,true,true);d.Pointer(line+extent,false,true);d.Pointer(line+extent,false,false);
+                yield return new WaitForSeconds(.89f);
+                Capture(c,"Lever");
+                yield return new WaitForSeconds(.75f);
+                Debug.Log($"CHECK bell loaded={d.loaded} rotation={d.Turn} tipped={d.tipped} position={d.core.transform.position}");
+                Require(d.loaded && d.tipped && d.mana==45,"bell trips lever");
             }else{
                 var rock=d.rollers[1];
                 Vector2 mark=c.WorldToScreenPoint(rock.transform.position);
@@ -260,6 +297,30 @@ public class Smoke : MonoBehaviour {
             Debug.Log("CHECK stage clear "+(index+1)+" "+d.won);
             allCleared &= d.won;
             if(index==2){Debug.Log("CHECK timber hit "+d.rockHit+" at "+d.rollers[1].transform.position);allCleared &= d.rockHit;}
+        }
+        // Reverse the order and try to cut the metal latch. A dropped bell must wait.
+        d.ResetStage(1);yield return null;yield return null;
+        d=FindAnyObjectByType<Diorama>();c=d.cam;
+        {
+            var fork=d.sling;
+            Vector2 grip=c.WorldToScreenPoint(fork.rig.Mouth);
+            Vector2 drag=grip+Vector2.right*(Balance.Tolerance+c.pixelHeight*Balance.Pull*.60f);
+            d.Pointer(grip,true,true);d.Pointer(drag,false,true);d.Pointer(drag,false,false);
+            yield return new WaitForSeconds(2.75f);
+            Vector2 pin=c.WorldToScreenPoint(d.PinPoint),span=Vector2.right*c.pixelHeight*.022f;
+            d.Cut(pin-span,pin+span);
+            Vector2 rope=c.WorldToScreenPoint(d.cordPoint);
+            d.Cut(rope-span,rope+span);
+            yield return new WaitForSeconds(1.5f);
+            Capture(c,"BellLocked");
+            Require(d.loaded && !d.unlocked && !d.tipped && !d.won && Mathf.Abs(d.Turn)<.1f,"slash cannot bypass pin");
+            d.Pointer(grip,false,false);
+            grip=c.WorldToScreenPoint(fork.rig.Mouth);
+            drag=grip+Vector2.right*(Balance.Tolerance+c.pixelHeight*Balance.Pull*.86f);
+            d.Pointer(grip,true,true);d.Pointer(drag,false,true);d.Pointer(drag,false,false);
+            float deadline=Time.time+7;
+            while(!d.won && Time.time<deadline)yield return null;
+            Require(d.unlocked && d.tipped && d.won,"unlock after bell drop");
         }
         d.ResetStage(4);
         yield return null;yield return null;

@@ -16,6 +16,7 @@ public partial class Diorama {
         muted=PlayerPrefs.GetInt("mute",0)!=0;
     }
     void OnDestroy(){
+        if(toll)Destroy(toll);
         if(aura)Destroy(aura);
         if(dustPaint)Destroy(dustPaint);
         if(rumble)Destroy(rumble);
@@ -23,6 +24,8 @@ public partial class Diorama {
         if(shellPaint)Destroy(shellPaint);
         if(firePaint)Destroy(firePaint);
         if(crystalMesh)Destroy(crystalMesh);
+        if(sapphire)Destroy(sapphire);
+        foreach(var part in crystalQuarters)if(part)Destroy(part);
         if(hillMesh)Destroy(hillMesh);
         if(hillGround)Destroy(hillGround);
         if(cutSound)Destroy(cutSound);
