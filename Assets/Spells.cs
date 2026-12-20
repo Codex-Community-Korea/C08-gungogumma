@@ -60,7 +60,7 @@ public partial class Diorama {
         // A centre-of-mass impulse gives both halves the same departure speed.
         var impulse=normal*(Balance.SplitSpeed*half.mass);
         if(wall>=0 || tower)half.Fall(impulse,col.bounds.center);
-        else if(Canal)CityFall(half,normal*Balance.SplitSpeed);
+        else if(FreePlay)CityFall(half,normal*Balance.SplitSpeed);
         else Knock(half,impulse,col.bounds.center);
     }
     IEnumerator Release(Block upper,Block lower,int wall,Vector3 normal,bool tower){
@@ -89,7 +89,7 @@ public partial class Diorama {
     }
     public void Cut(Vector2 from,Vector2 to){
         if(Vector2.Distance(from,to)<Balance.Tolerance)return;
-        if(level!=0&&(!Workshop||Canal)&&mana<Balance.Cut){Tell("마나가 부족합니다");return;}
+        if(level!=0&&(!Workshop||FreePlay)&&mana<Balance.Cut){Tell("마나가 부족합니다");return;}
         var trace=new List<(Block,Vector3,int)>();
         var sliced=new HashSet<Block>();
         var touched=new HashSet<Block>();
@@ -193,7 +193,7 @@ public partial class Diorama {
             Vector3 p=b.t.position;Destroy(b.t.gameObject);bombs.RemoveAt(i);Burst(p,"FFC54A",26);
             Sound(impactSound,1);
             ExplodeAt(p,b.level);
-            if(Canal&&ranks[3]>0)StartCoroutine(Echo(p,b.level,ranks[3]));
+            if(FreePlay&&ranks[3]>0)StartCoroutine(Echo(p,b.level,ranks[3]));
         }
     }
     IEnumerator Echo(Vector3 p,int tier,int count){

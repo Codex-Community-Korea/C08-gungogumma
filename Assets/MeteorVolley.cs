@@ -92,8 +92,10 @@ public partial class Diorama {
         var prev=start;
         rock.transform.position=start;
         if(!rock.TryGetComponent<TrailRenderer>(out var trail))trail=rock.AddComponent<TrailRenderer>();
-        trail.sharedMaterial=Art.Paint("FFC54A");trail.time=.105f;trail.startWidth=r*.94f;trail.endWidth=0;
+        trail.sharedMaterial=Art.Paint("FFC54A");trail.time=.21f;trail.startWidth=r*1.48f;trail.endWidth=0;
         trail.Clear();trail.emitting=true;
+        var flame=Art.Part(transform,"Flash",PrimitiveType.Sphere,"FFFCBE");
+        flame.up=-dir;flame.position=start;flame.localScale=Vector3.zero;
         float elapsed=0;
         while(prev.y>-3){
             yield return null;
@@ -105,19 +107,23 @@ public partial class Diorama {
                 MeteorStrike(hit,big,push);
                 break;
             }
+            flame.position=next-dir*r*1.75f;
+            flame.localScale=V(1.05f,3.8f+.6f*Sin(elapsed*60),1.05f)*r;
             rock.transform.position=next;rock.transform.Rotate(310*Time.deltaTime,134*Time.deltaTime,0);prev=next;
         }
+        Destroy(flame.gameObject);
         trail.emitting=false;trail.Clear();rock.SetActive(false);pool.Enqueue(rock);
     }
     internal void MeteorStrike(RaycastHit hit,bool big,Vector3 push){
         var p=hit.point;var main=hit.collider.GetComponent<Block>();
+        StartCoroutine(FlashAt(p+hit.normal*.25f,(big?9f:5f)*BlastScale));
         if(hit.collider.gameObject.layer==4){Splash(p,big?8:3);return;}
         if(Time.time-lastBoom>.08f){Sound(impactSound,big?1:.64f);lastBoom=Time.time;}
         if(!main){
             var mark=Rod(transform,p+Vector3.up*.018f,big?3.2f:1.32f,.026f,"s553C30",default,13);
             scars.Enqueue(mark.gameObject);if(scars.Count>80)Destroy(scars.Dequeue());
         }
-        StartCoroutine(FlashAt(p,big?4:1.7f));
+
         var direct=(big?6f:3f)*BlastScale;int detail=0;
         void Damage(Block b,Collider col){
             if(!b||!b.gameObject.activeSelf||b.suspended)return;
@@ -140,7 +146,29 @@ public partial class Diorama {
     }
     IEnumerator FlashAt(Vector3 p,float radius){
         var flash=Art.Part(transform,"Flash",PrimitiveType.Sphere,"FFFCBE");flash.position=p;
-        for(float f=0;f<1;f+=Time.deltaTime*8){flash.localScale=Vector3.one*(radius*(1-f));yield return null;}
+        var ring=Eye(transform,p,1,1,.04f,Brass,Q(90,0,0));
+        var rim=ring.GetComponent<Renderer>();
+        rim.sharedMaterial=Art.Paint("FFC54A");
+        rim.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+        var sparks=new Transform[15];
+        for(int i=0;i<sparks.Length;i++)
+            sparks[i]=Art.Part(ring,"Flash",PrimitiveType.Sphere,i%3==0?"F94737":"FFC54A");
+        for(float f=0;f<1;f+=Time.deltaTime*1.85f){
+            float wave=1-(1-f)*(1-f);
+            flash.localScale=Vector3.one*(radius*Max(0,1-2.35f*f));
+            ring.localScale=Vector3.one*(radius*(.24f+wave));
+            ring.position=p+Vector3.up*(.35f+wave*.49f);
+            rim.enabled=f<.68f;
+            for(int i=0;i<sparks.Length;i++){
+                var s=sparks[i];
+                Vector3 dir=Rad(i*137.5f,.6f+i%4*.24f);
+                s.position=p+radius*(dir*wave+Vector3.up*(f*(2.3f+i%5*.44f)-3*f*f));
+                s.up=dir+Vector3.up*(1.65f+i%5*.4f-4*f);
+                s.localScale=V(.092f,.39f,.092f)*((1-f)/(.24f+wave));
+            }
+            yield return null;
+        }
+        Destroy(ring.gameObject);
         Destroy(flash.gameObject);
     }
     void Splash(Vector3 point,float size){

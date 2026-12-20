@@ -147,14 +147,14 @@ public partial class Diorama:MonoBehaviour {
         SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
     }
     bool Pay(int amount){
-        if(Workshop&&!Canal)return true;
+        if(Workshop&&!FreePlay)return true;
         if(mana<amount){notice="마나가 부족합니다";expires=Time.time+1;return false;}
         mana-=amount;return true;
     }
     public bool Place(Vector2 screen){
         var ray=cam.ScreenPointToRay(screen);
         if(!Physics.Raycast(ray,out var hit,cam.farClipPlane,1)||hit.normal.y<.55f||hit.collider.GetComponent<Roller>()||
-           Mathf.Abs(hit.point.x)>(Canal?90:level==1?62:Balance.Board/2)||Mathf.Abs(hit.point.z)>(Canal?50:level==1?34:Balance.Board/2))return false;
+           Mathf.Abs(hit.point.x)>(FreePlay?90:level==1?62:Balance.Board/2)||Mathf.Abs(hit.point.z)>(FreePlay?50:level==1?34:Balance.Board/2))return false;
         sling.Place(hit.point);return true;
     }
     public void CancelCast(){
@@ -168,6 +168,9 @@ public partial class Diorama:MonoBehaviour {
         if(!playing){
             MenuView();
             if(preview)return;
+            if(Input.GetKeyDown(KeyCode.B)||shop&&Input.GetKeyDown(KeyCode.Escape)){ToggleShop();return;}
+            if(shop)return;
+            if(Input.GetKeyDown(KeyCode.K)){ResetStage(RoyalId);return;}
             if(Input.GetKeyDown(KeyCode.C)){ResetStage(CityId);return;}
             for(int k=0;k<3;k++)if(Input.GetKeyDown(KeyCode.F6+k)){ResetStage(5+k);return;}
             for(int i=0;i<5;i++)
@@ -221,8 +224,8 @@ public partial class Diorama:MonoBehaviour {
         Vector2 d=now-press;
         if(mode==Mode.Wait){
             if(level>0&&Time.time-started>=Balance.Hold){
-                if(((!Workshop||Canal) && mana<Balance.Spear)||!Place(press)){
-                    notice=(!Workshop||Canal) && mana<Balance.Spear?"마나가 부족합니다":"평평한 곳을 길게 누르세요";expires=Time.time+1.3f;mode=Mode.Idle;return;
+                if(((!Workshop||FreePlay) && mana<Balance.Spear)||!Place(press)){
+                    notice=(!Workshop||FreePlay) && mana<Balance.Spear?"마나가 부족합니다":"평평한 곳을 길게 누르세요";expires=Time.time+1.3f;mode=Mode.Idle;return;
                 }
                 mode=Mode.Aim;
             }else if(d.magnitude>Balance.Tolerance)mode=Mode.Cut;

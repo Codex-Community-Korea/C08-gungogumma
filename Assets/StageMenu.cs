@@ -4,7 +4,8 @@ public partial class Diorama {
     static readonly Color Gold=new Color(1,.8f,.37f), Cream=new Color(1,.97f,.85f),
         Ink=new Color(.045f,.095f,.15f,.96f), Mint=new Color(.35f,.96f,.86f);
     static Font korean;
-    static readonly string[] Captions={"탑 쓰러뜨리기   /   베기 무제한","잠금핀과 종   /   지렛대 퍼즐","낙석과 성문   /   마나 100"};
+    Texture2D royalCard,cityCard;
+    static readonly string[] Captions={"탑 붕괴  /  베기 무제한","잠금핀과 종  /  지렛대","낙석과 성문   /   마나 100"};
     static readonly string[] Names={"마법사의 탑","폭포의 종탑","바위 고개"};
     float Unit=>Mathf.Min(Screen.width/1280f,Screen.height/760f);
     void MenuView(){
@@ -39,15 +40,61 @@ public partial class Diorama {
             return GUI.Button(r,GUIContent.none,GUIStyle.none);
         }
         string Stars(int count)=>new string('★',count)+new string('☆',3-count);
-        if(!playing){
+        void DrawShop(){
+                float x=w/2-280,y=h/2-256;
+                Panel(new Rect(0,0,w,h),new Color(0,.02f,.05f,.46f));
+                Panel(new Rect(x,y,560,512),Ink);
+                Panel(new Rect(x,y,560,3),Gold);
+                Label("자유 파괴 강화",x+24,y+40,275,26,Cream,false,true);
+                Label($"{wallet:N0} P",x+300,y+40,227,24,Gold,true,true);
+                Label(playing?$"마나 {mana} / {MaxMana}    ·    두 도시에서 강화를 공유합니다.":$"최대 마나 {MaxMana}    ·    두 도시에서 강화를 공유합니다.",x+24,y+80,516,15,Mint);
+                for(int i=0;i<5;i++){
+                    float row=y+105+i*65;
+                    Panel(new Rect(x+22,row,516,61),new Color(.1f,.18f,.24f));
+                    string rank=i>0&&i<4?$"   {ranks[i]} / {caps[i]}":"";
+                    Label(perks[i]+rank,x+37,row+18,311,17,Cream,false,true);
+                    Label(effects[i],x+37,row+43,319,14,Mint);
+                    bool full=ranks[i]>=caps[i]||i==4&&mana>=MaxMana;
+                    if(!playing&&i==4)Label("플레이 중 사용",x+379,row+30,145,15,Cream,true);
+                    else if(full)Label(i==4?"가득 참":"완료",x+379,row+30,145,16,Mint,true,true);
+                    else if(Button($"{prices[i]:N0} P",x+379,row+10,145,wallet>=prices[i]))Buy(i);
+                }
+                Label(Time.time<expires?notice:"건물을 부수면 포인트를 얻습니다.",x+23,y+468,351,16,Gold);
+                if(Button("닫기  B",x+379,y+447,158))ToggleShop();
+
+        }
+        if(!playing&&shop)DrawShop();
+        else if(!playing){
             float x=48,y=(h-656)/2;
             Panel(new Rect(0,0,446,h),Ink);
             Panel(new Rect(445,0,2,h),Gold);
             Label("R U N E    /    S M A S H     3 D",x,y+24,360,16,Gold,false,true);
             Label("룬 스매시",x-4,y+85,367,56,Cream,false,true);
             Label($"파괴 포인트   {wallet:N0} P    ·    ★ {Read("stars0")+Read("stars1")+Read("stars2")} / 9",x,y+146,365,18,Gold);
-            if(Button("[C]  자유 파괴    ·    황혼의 운하 도시",x,y+170,352,true))ResetStage(CityId);
-            Label("스테이지 선택",x,y+235,335,17,Mint,false,true);
+            if(Button("[B]   자유 파괴 강화 상점",x,y+170,352,true))ToggleShop();
+            if(!royalCard)royalCard=Resources.Load<Texture2D>("RoyalCard");
+            if(!cityCard)cityCard=Resources.Load<Texture2D>("CityCard");
+            float left=(w+446)/2-376,top=h-407;
+            Panel(new Rect(left,top,752,386),Ink);
+            Label("자유 파괴",left+17,top+25,160,20,Gold,false,true);
+            Label("코어 없이 도시를 부수고 포인트를 모으세요",left+328,top+25,408,15,Cream,true);
+            void City(int id,float offset,Texture2D card,string title){
+                float px=left+offset;
+                Rect area=new Rect(px,top+49,354,222);
+                bool over=area.Contains(cursor);
+                Panel(area,over?Gold:new Color(.115f,.2f,.27f));
+                if(card)GUI.DrawTexture(new Rect(px+2,top+51,350,174),card,ScaleMode.ScaleAndCrop);
+                Label(title,px+10,top+248,226,17,over?Ink:Cream,false,true);
+                Label($"최고 {Read("best"+id):N0}",px+224,top+248,125,14,over?Ink:Mint,true);
+                if(GUI.Button(area,GUIContent.none,GUIStyle.none))ResetStage(id);
+            }
+            City(RoyalId,16,royalCard,"[K]  별이 지는 왕도");
+            City(CityId,382,cityCard,"[C]  황혼의 운하 도시");
+            Label("장치 모형    /    E 키로 시연",left+17,top+296,510,16,Mint,false,true);
+            if(Button("F6   침묵의 등대",left+16,top+322,234))ResetStage(5);
+            if(Button("F7   살아남아야 하는 다리",left+259,top+322,234))ResetStage(6);
+            if(Button("F8   두 번의 일식",left+502,top+322,234))ResetStage(7);
+            Label("캠페인",x,y+235,335,17,Mint,false,true);
             for(int i=0;i<3;i++){
                 var r=new Rect(x,y+259+101*i,352,87);
                 bool on=r.Contains(cursor);
@@ -61,8 +108,8 @@ public partial class Diorama {
                 Label(Captions[i],x+75,r.y+58,166,13,on?Ink:new Color(.76f,.83f,.86f));
                 if(GUI.Button(r,GUIContent.none,GUIStyle.none))ResetStage(i);
             }
-            if(Button("[4]  등대 항구",x,y+557,173))ResetStage(3);
-            if(Button("[5]  설산 협곡",x+179,y+557,173))ResetStage(4);
+            if(Button("[4] 연습 · 등대 항구",x,y+557,173))ResetStage(3);
+            if(Button("[5] 연습 · 설산 협곡",x+179,y+557,173))ResetStage(4);
             if(Button(muted?"소리 켜기":"소리 끄기",x,y+612,119))ToggleMute();
             if(Button("종료",x+239,y+612,112))Application.Quit();
         }else if(Workshop){
@@ -71,7 +118,7 @@ public partial class Diorama {
             if(Button("복원 R",w-185,14,84))ResetStage(level);
             if(Button("전체 보기",w-286,14,94))ShowAll();
             if(Button(muted?"소리 켜기":"소리 끄기",w-387,14,94))ToggleMute();
-            if(Canal){
+            if(FreePlay){
                 if(Button(useSpells?"기본 마법 Q":"운석 Q",14,14,134,true))SwitchTools();
                 if(Button("대운석 20",155,14,96,heavyMode))SelectMeteor(false);
                 if(Button(ranks[0]==0?"유성우 잠김":"유성우 40",258,14,112,shower))SelectMeteor(true);
@@ -91,27 +138,8 @@ public partial class Diorama {
                 Label(help,w/2-425,h-34,850,16,Cream,true);
             }
             }
-            if(shop){
-                float x=w/2-280,y=h/2-256;
-                Panel(new Rect(0,0,w,h),new Color(0,.02f,.05f,.46f));
-                Panel(new Rect(x,y,560,512),Ink);
-                Panel(new Rect(x,y,560,3),Gold);
-                Label("운하 도시 강화",x+24,y+40,275,26,Cream,false,true);
-                Label($"{wallet:N0} P",x+300,y+40,227,24,Gold,true,true);
-                Label($"마나 {mana} / {MaxMana}    ·    도시에 적용한 강화는 복원 후에도 유지됩니다.",x+24,y+80,516,15,Mint);
-                for(int i=0;i<5;i++){
-                    float row=y+105+i*65;
-                    Panel(new Rect(x+22,row,516,61),new Color(.1f,.18f,.24f));
-                    string rank=i>0&&i<4?$"   {ranks[i]} / {caps[i]}":"";
-                    Label(perks[i]+rank,x+37,row+18,311,17,Cream,false,true);
-                    Label(effects[i],x+37,row+43,319,14,Mint);
-                    bool full=ranks[i]>=caps[i]||i==4&&mana>=MaxMana;
-                    if(full)Label(i==4?"가득 참":"완료",x+379,row+30,145,16,Mint,true,true);
-                    else if(Button($"{prices[i]:N0} P",x+379,row+10,145,wallet>=prices[i]))Buy(i);
-                }
-                Label(Time.time<expires?notice:"건물을 부수면 포인트를 얻습니다.",x+23,y+468,351,16,Gold);
-                if(Button("닫기  B",x+379,y+447,158))ToggleShop();
-            }else if(Canal&&Time.time<expires){
+            if(shop)DrawShop();
+            else if(FreePlay&&Time.time<expires){
                 Panel(new Rect(w/2-178,h-104,356,40),Ink);
                 Label(notice,w/2-178,h-85,356,16,Gold,true);
             }
@@ -122,7 +150,10 @@ public partial class Diorama {
                 Label($"{(record?"신기록":"이번 점수")}  {score:N0}    ·    최고  {best:N0}    ·    최대 {peak}연쇄",w/2-257,h-152,514,17,Cream,true);
                 string tip=stars==3?"별 3개 달성":level==0?$"다음 별은 베기 {3-stars}회 이내":level<3?$"다음 별은 마나 {(level==1?(stars==1?25:45):(stars==1?40:70))} 이상 남기기":"";
                 Label((level==0?$"베기 {cuts}회":$"남은 마나 {mana}")+"    "+tip,w/2-252,h-119,504,16,Mint,true);
-                if(level==2 && Button("자유 파괴   ·   황혼의 운하 도시",w/2-194,h-272,388))ResetStage(CityId);
+                if(level==2){
+                    if(Button("별이 지는 왕도",w/2-265,h-272,260))ResetStage(RoyalId);
+                    if(Button("황혼의 운하 도시",w/2+5,h-272,260))ResetStage(CityId);
+                }
 
                 if(Button("메뉴",w/2-194,h-91,89))ResetStage(level,false);
                 if(Button("재시작",w/2-97,h-91,99))ResetStage(level);
@@ -177,11 +208,11 @@ public partial class Diorama {
                 }
             }
         }
-        if(playing&&!won&&!shop&&(!Workshop||Canal)){
-            float y=Canal?62:107,x=Canal?14:22;
+        if(playing&&!won&&!shop&&(!Workshop||FreePlay)){
+            float y=FreePlay?62:107,x=FreePlay?14:22;
             Panel(new Rect(x,y,258,42),Ink);
             Label($"파괴  {score:N0}",x+10,y+20,124,16,Gold,false,true);
-            Label(Canal?(heavyMode?"대운석 20":useSpells?"마법":shower?"유성우 40":"운석 5"):$"보유 {wallet:N0} P",x+127,y+20,128,14,Cream,true);
+            Label(FreePlay?(heavyMode?"대운석 20":useSpells?"마법":shower?"유성우 40":"운석 5"):$"보유 {wallet:N0} P",x+127,y+20,128,14,Cream,true);
             if(Time.time-lastBreak<1.5f){
                 Panel(new Rect(x,y+44,258,39),Ink);
                 Panel(new Rect(x,y+81,258*(1-(Time.time-lastBreak)/1.5f),2),Mint);

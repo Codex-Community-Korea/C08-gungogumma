@@ -18,11 +18,11 @@ public partial class Diorama {
     void InitRewards(){
         wallet=Read("wallet");
         best=Read("best"+level);
-        if(Canal){
+        if(FreePlay||!playing){
             for(int i=0;i<4;i++)ranks[i]=Mathf.Clamp(Read("rank"+i),0,caps[i]);
-            mana=MaxMana;
+            if(FreePlay)mana=MaxMana;
         }
-        if(Workshop&&!Canal)return;
+        if(Workshop&&!FreePlay)return;
         // Newly generated sections and debris never inherit the original's reward.
         foreach(var b in blocks)if(b && !b.shard){
             b.onBreakOnce=Credit;
@@ -63,12 +63,12 @@ public partial class Diorama {
         shop=!shop;expires=0;
     }
     void Buy(int i){
-        if(!Canal||!shop||ranks[i]>=caps[i])return;
+        if((!FreePlay&&(playing||i==4))||!shop||ranks[i]>=caps[i])return;
         if(i==4&&mana>=MaxMana){Tell("마나가 가득 찼습니다");return;}
         if(wallet<prices[i]){Tell($"{prices[i]-wallet:N0} P 더 필요합니다");return;}
         wallet-=prices[i];Store("wallet",wallet);
         if(i<4)Store("rank"+i,++ranks[i]);
-        if(i==1)mana+=25;
+        if(i==1&&playing)mana+=25;
         if(i==4)mana=Mathf.Min(MaxMana,mana+40);
         PlayerPrefs.Save();
         Tell(perks[i]+" 완료");

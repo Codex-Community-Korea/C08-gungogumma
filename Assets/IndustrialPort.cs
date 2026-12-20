@@ -28,6 +28,7 @@ public partial class Diorama {
         var sea=Bar(plate,V(0,-.32f,0),V(180,.64f,100),Water);
         sea.gameObject.layer=4;Solid(sea).isTrigger=true;
         var bed=Bar(plate,V(0,-3,0),V(180,.35f,100),Granite);Solid(bed);
+        if(level==RoyalId){Batch(plate);return;}
         float[] z={-50,-40,-35,-25,-16,-5,1,6,11,15,20,26,32,41,50};
         float[] mid={-4,-4,-4,-2,1,8,15,20,23,24.7f,24,19,10,-3,-15};
         float[] coast={78,74,63,47,26,14,21,26,29,30,30,25,16,3,-9};
@@ -168,7 +169,7 @@ public partial class Diorama {
         Track(b);SupportLost(b,velocity);
     }
     void SupportLost(Block b,Vector3 velocity){
-        if(!Canal)return;
+        if(!FreePlay)return;
         CheckSpans(b);Sag(b);
         if(rigging.TryGetValue(b,out var load))CityFall(load,Vector3.down*1.3f);
         if(b==clockBody&&bellLoad)CityFall(bellLoad,velocity);
@@ -246,7 +247,7 @@ public partial class Diorama {
             if(b.body.linearVelocity.y<-1)Splash(p,Clamp(b.mass*.35f,1,5));
             if(b.name.Contains("Crate")||b.name.Contains("Boat"))StartCoroutine(FloatTimber(b));
         }
-        RailMotion();
+        if(level==CityId)RailMotion();
     }
     IEnumerator FloatTimber(Block b){
         for(float t=0;t<3&&b&&b.body;t+=Time.fixedDeltaTime){

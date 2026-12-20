@@ -65,7 +65,7 @@ public partial class Diorama {
         }
         bool gateDebris=b==barricade || b==screenWall;
         int count=gateDebris?23:b.wall>=0?2:Mathf.Clamp(Mathf.CeilToInt(bounds.size.magnitude*1.55f),3,12);
-        if(Canal)count=Mathf.Min(4,count);
+        if(FreePlay)count=Mathf.Min(4,count);
         var chunks=Crack(b,point,count);
         if(chunks.Count<2){
             foreach(var chunk in chunks)Destroy(chunk);
@@ -75,7 +75,7 @@ public partial class Diorama {
         b.CreditOnce();
         shattered++;
         b.falling=true;
-        if(Canal)SupportLost(b,drift);
+        if(FreePlay)SupportLost(b,drift);
         var outside=b.GetComponent<Renderer>().sharedMaterial;
         var inside=Art.Paint(b.wall>=0?"C0A383":level==4?"CA9A77":"E2AB68");
         var shards=new List<Block>(chunks.Count);
@@ -89,7 +89,7 @@ public partial class Diorama {
             var fragment=g.AddComponent<MeshRenderer>();
             fragment.sharedMaterials=new[]{outside,inside};
             // Keep collision and shading on small rubble, without another sun pass per fragment.
-            if(Canal&&mesh.bounds.size.sqrMagnitude<24)
+            if(FreePlay&&mesh.bounds.size.sqrMagnitude<24)
                 fragment.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
             var col=g.AddComponent<MeshCollider>();col.sharedMesh=mesh;col.convex=true;
             var part=g.AddComponent<Block>();part.shard=true;
@@ -104,7 +104,7 @@ public partial class Diorama {
                 StartCoroutine(ShedGate(part,col));
             }
             part.Fall(speed*part.mass,center);
-            if(Canal && part.mass>.85f)Track(part);
+            if(FreePlay && part.mass>.85f)Track(part);
             if(b.retainingStone)ClearRollPath(col);
             part.body.angularVelocity=Random.onUnitSphere*Random.Range(3f,7f);
             shards.Add(part);debrisCount++;
