@@ -41,6 +41,30 @@ public partial class Diorama {
     void Sound(AudioClip clip,float volume){
         if(!muted && clip) speaker.PlayOneShot(clip,volume);
     }
+    IEnumerator Puncture(Vector3 entry,Vector3 exit,Vector3 axis,float power){
+        var flash=Art.Part(transform,"Flash",PrimitiveType.Sphere,"FFF6A1");
+        flash.position=entry-axis*.045f;
+        var chips=new Transform[14];
+        var jets=new Vector3[chips.Length];
+        var grain=level==1?"B3D3CF":level==2?"CDAEAB":"FAD699";
+        for(int i=0;i<chips.Length;i++){
+            chips[i]=Art.Part(transform,"Chip",PrimitiveType.Cube,i%4==0?"FFC54A":grain);
+            Vector3 spread=Vector3.ProjectOnPlane(Random.onUnitSphere,axis);
+            jets[i]=spread*Random.Range(.26f,.71f)+axis*(i<5?-.28f:Random.Range(.65f,1.6f))*(.6f+power*.5f);
+            chips[i].rotation=Quaternion.LookRotation(jets[i]);
+        }
+        for(float t=0;t<1;t+=Time.deltaTime/.24f){
+            flash.localScale=Vector3.one*(.36f*Mathf.Clamp01(1-t*4));
+            for(int i=0;i<chips.Length;i++){
+                float f=i<5?t:Mathf.Clamp01((t-.08f)/.92f);
+                chips[i].position=(i<5?entry:exit)+jets[i]*f-Vector3.up*f*f*.29f;
+                chips[i].localScale=new Vector3(.087f,.073f,i%4==0?.36f:.13f)*(1-f);
+            }
+            yield return null;
+        }
+        Destroy(flash.gameObject);
+        foreach(var chip in chips)Destroy(chip.gameObject);
+    }
     IEnumerator SlashLight(Block upper,Mesh mesh,Vector3 direction){
         Vector3[] pts=mesh.vertices;
         float lo=float.PositiveInfinity,hi=float.NegativeInfinity;

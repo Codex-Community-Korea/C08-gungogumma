@@ -5,7 +5,7 @@ public partial class Diorama {
         Ink=new Color(.045f,.095f,.15f,.96f), Mint=new Color(.35f,.96f,.86f);
     static Font korean;
     static readonly string[] Captions={"누각 발코니   /   베기 무제한","측면 망루   /   마나 100","두 탑 사이 다리   /   마나 100"};
-    static readonly string[] Names={"바람의 성문","청동 망루","붉은 요새"};
+    static readonly string[] Names={"바람의 성문","등대 항구","설산 협곡"};
     float Unit=>Mathf.Min(Screen.width/1280f,Screen.height/760f);
     void MenuView(){
         var q=Quaternion.Euler(31,26+Mathf.Sin(Time.unscaledTime*.18f)*10,0);
@@ -73,8 +73,8 @@ public partial class Diorama {
             if(Button(muted?"소리 켜기":"소리 끄기",w-292,18,91))ToggleMute();
             if(Button("재시작 R",w-195,18,92))ResetStage(level);
             if(Button("메뉴 M",w-97,18,78))ResetStage(level,false);
-            string controls=mode==Mode.Aim?"당겨서 조준    /    놓아서 발사   20    /    우클릭 취소":
-                level==0?"드래그로 베기     ·     우클릭 회전 / 시전 취소     ·     휠 확대":"드래그  베기 15     ·     길게 누르기  새총 20     ·     클릭  폭탄 30     ·     우클릭  회전 / 취소";
+            string controls=mode==Mode.Aim?$"휠 또는 ↑ ↓   발사각 {sling.pitch:+0.0;-0.0;0}°      ·      위력 {sling.power:P0}      ·      놓아서 발사 20      ·      우클릭 취소":
+                level==0?"드래그로 베기     ·     우클릭 회전 / 시전 취소     ·     휠 확대":"드래그  베기 15     ·     길게 눌러 새총 20 (휠로 각도)     ·     클릭  폭탄 30     ·     우클릭  회전 / 취소";
             Panel(new Rect(w/2-406,h-66,812,48),Ink);
             Label(controls,w/2-401,h-43,802,17,Cream,true);
             if(Time.time<expires){

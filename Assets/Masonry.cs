@@ -3,48 +3,106 @@ using System.Collections.Generic;
 
 namespace RuneSmash {
 public partial class Diorama {
-    readonly List<List<Block>> ramparts = new List<List<Block>>();
-    readonly string[] stone = { "EBCB9D","E1BD8C","F1D7AB","D6B58B","E5C79F" };
+    class StoneCell {
+        public Block block;
+        public bool grounded;
+        public List<Vector2> outline;
+        public Vector2 center;
+        public readonly Dictionary<int,Vector3> joints=new();
+    }
+    readonly List<List<StoneCell>> ramparts=new();
+    static readonly string[][] StoneColors={
+        new[]{"EBCB9D","D4AD81","F1D7AB","CEAA83","E5C79F"},
+        new[]{"93B5BB","97A5AA","B8CFCA","96B4AF","C5C7B6"},
+        new[]{"A7919B","BAA4A1","BD9290","967C89","D6A890"}
+    };
 
-    // Offset alternate rows so a stone can bridge two neighbours below it.
-    void Rampart(float x,float z,int width,int rows,bool alongZ=false){
+    void Rampart(float x,float z,float length,int rows,bool alongZ=false){
         int id=ramparts.Count;
-        var wall=new List<Block>();ramparts.Add(wall);
-        for(int row=0;row<=rows;row++){
-            bool merlon=row==rows;
-            for(int j=0;j<width;j++){
-                if(merlon && (j&1)!=0)continue;
-                float offset=(j-(width-1)*.5f+(!merlon && row%2==1?.42f:0))*Balance.BrickWidth;
-                var position=new Vector3(x+(alongZ?0:offset),(row+.5f)*Balance.Course,z+(alongZ?offset:0));
-                string color=merlon?"FFE2B2":row==0?"AE865F":stone[(row*13+j*7+id)%stone.Length];
-                var b=Box(position,new Vector3(Balance.BrickWidth-.026f,Balance.Course-.018f,Balance.BrickWidth-.026f),color);
-                if(row==rows-1 && !alongZ && j%4==2){
-                    float side=z<0?-1:1;
-                    string cloth=z<0?"245886":"AE3924";
-                    Trim(b,0,position.y-.49f,side*.526f,.77f,1.54f,.064f,cloth);
-                    Trim(b,0,position.y+.24f,side*.57f,.99f,.12f,.11f,"EFB854");
-                    Trim(b,0,position.y-.43f,side*.58f,.14f,.62f,.05f,"FFE9A1");
-                    Trim(b,0,position.y-.46f,side*.58f,.44f,.14f,.05f,"FFE9A1");
+        var wall=new List<StoneCell>();ramparts.Add(wall);
+        var rng=new System.Random(2317+level*193+id*31);
+        float Jitter()=>(float)rng.NextDouble()-.5f;
+        int columns=Mathf.Max(2,Mathf.RoundToInt(length/Balance.StoneWidth));
+        float width=length/columns,height=rows*Balance.Course;
+        var sites=new List<Vector2>();
+        for(int row=0;row<rows;row++)for(int j=0;j<columns;j++){
+            float shift=(row%2==0?-.12f:.12f)+Jitter()*.54f;
+            sites.Add(new Vector2((j+.5f+shift)*width-length*.5f,(row+.5f+Jitter()*.7f)*Balance.Course));
+        }
+        var rot=Quaternion.Euler(0,alongZ?-90:0,0);
+        Vector3 World(Vector2 p)=>new Vector3(x,0,z)+rot*(Vector3)p;
+        var palette=StoneColors[level];
+        void Stone(List<Vector2> poly,Vector2 center,bool cap){
+            var g=new GameObject("Fieldstone");
+            g.transform.SetParent(transform);
+            g.transform.SetPositionAndRotation(World(center),rot);
+            var mesh=Fieldstone.Solid(poly,center,.535f+Jitter()*.026f);
+            g.AddComponent<MeshFilter>().sharedMesh=mesh;
+            string color=cap?palette[2]:palette[rng.Next(palette.Length)];
+            g.AddComponent<MeshRenderer>().sharedMaterials=new[]{Art.Paint(color),Art.Paint(level==0?"75533E":level==1?"364C54":"503945")};
+            var col=g.AddComponent<MeshCollider>();col.sharedMesh=mesh;col.convex=true;
+            var b=g.AddComponent<Block>();b.mass=Mathf.Max(.4f,mesh.bounds.size.x*mesh.bounds.size.y*.37f);
+            b.wall=id;b.cell=wall.Count;blocks.Add(b);
+            wall.Add(new StoneCell{block=b,outline=poly,center=center});
+        }
+        for(int i=0;i<sites.Count;i++){
+            var poly=Fieldstone.Cell(sites,i,length*.5f,height);
+            Stone(poly,sites[i],false);
+            for(int k=0;k<poly.Count;k++){
+                var a=poly[k];var b=poly[(k+1)%poly.Count];
+                if((a-b).sqrMagnitude<.0001f)continue;
+                var mid=(a+b)*.5f;
+                if(mid.y<.0001f){wall[i].grounded=true;continue;}
+                float dist=(sites[i]-mid).sqrMagnitude;
+                for(int j=0;j<i;j++){
+                    if(Mathf.Abs((sites[j]-mid).sqrMagnitude-dist)>.0001f)continue;
+                    wall[i].joints[j]=wall[j].joints[i]=World(mid);break;
                 }
-                b.gameObject.name="Stone";
-                b.wall=id;b.row=row;b.along=offset;wall.Add(b);
+            }
+        }
+        for(int i=0;i<columns;i+=2){
+            float u=(i+.5f)*width-length*.5f;
+            int anchor=0;
+            Vector2 foot=new(u,height);
+            for(int j=1;j<sites.Count;j++)
+                if((sites[j]-foot).sqrMagnitude<(sites[anchor]-foot).sqrMagnitude)anchor=j;
+            float h=.72f+Jitter()*.16f;
+            Stone(new List<Vector2>{foot+new Vector2(-.52f,0),foot+new Vector2(.52f,0),
+                foot+new Vector2(.44f,h),foot+new Vector2(-.46f,h)},foot+Vector2.up*h*.5f,true);
+            int top=wall.Count-1;
+            wall[top].joints[anchor]=wall[anchor].joints[top]=World(foot);
+            if(!alongZ && i%6==2){
+                var b=wall[top].block;
+                float side=z<0?-1:1;
+                string cloth=level==0?"245886":level==1?"127175":"AE3924";
+                Trim(b,0,height-.65f,side*.31f,.77f,1.54f,.064f,cloth);
+                Trim(b,0,height+.1f,side*.35f,.99f,.12f,.11f,"EFB854");
+                Trim(b,0,height-.63f,side*.36f,.17f,.62f,.05f,"FFE9A1");
+                Trim(b,0,height-.63f,side*.36f,.44f,.16f,.05f,"FFE9A1");
             }
         }
     }
-    // Only detach bricks without an unbroken path through overlapping rows to the base.
+    void SplitStone(Block b,Block lower,Plane plane){
+        var wall=ramparts[b.wall];
+        lower.wall=b.wall;lower.cell=b.cell;
+        var cell=wall[b.cell];cell.block=lower;cell.outline=null;
+        foreach(int k in new List<int>(cell.joints.Keys)){
+            if(!plane.GetSide(cell.joints[k]))continue;
+            wall[k].joints.Remove(b.cell);cell.joints.Remove(k);
+        }
+        cell.grounded &= lower.GetComponent<Collider>().bounds.min.y<.01f;
+    }
+    // Flood from the ground along surviving stone edges, including bridges over a hole.
     void Settle(int id){
         var wall=ramparts[id];
-        wall.RemoveAll(b=>!b || b.falling || !b.gameObject.activeSelf);
-        foreach(var b in wall){
-            if(b.row==0)continue;
-            bool supported=false;
-            foreach(var below in wall){
-                if(below.row>=b.row)break;
-                if(!below.falling && below.row==b.row-1 && Mathf.Abs(b.along-below.along)<Balance.BrickWidth*.91f){
-                    supported=true;break;
-                }
-            }
-            if(!supported)b.Fall(Vector3.zero,b.transform.position);
+        var reached=new HashSet<int>();
+        var queue=new Queue<int>();
+        bool Standing(int i)=>wall[i].block && wall[i].block.gameObject.activeSelf && !wall[i].block.falling;
+        for(int i=0;i<wall.Count;i++)if(wall[i].grounded&&Standing(i)){reached.Add(i);queue.Enqueue(i);}
+        while(queue.Count>0)foreach(int k in wall[queue.Dequeue()].joints.Keys)
+            if(Standing(k)&&reached.Add(k))queue.Enqueue(k);
+        for(int i=0;i<wall.Count;i++)if(!reached.Contains(i)&&Standing(i)){
+            var b=wall[i].block;b.Fall(Vector3.zero,b.transform.position);
         }
     }
     public int holes;
@@ -53,25 +111,17 @@ public partial class Diorama {
         if(!b)return;
         if(b.wall<0 || b.falling){
             Knock(b,force,hit.point);
-        }else{
+            Burst(hit.point,"FFC54A",8);
+        }
+        else{
             float power=Mathf.Clamp01(force.magnitude/48);
-            float radius=.26f+1.42f*power;
-            // Project into the wall to make front/back impacts consistent.
-            Vector3 center=hit.point-hit.normal*.46f;
-            foreach(var stone in ramparts[b.wall]){
-                if(!stone||stone.falling)continue;
-                Vector3 offset=stone.transform.position-center;
-                if(stone!=b && offset.sqrMagnitude>radius*radius)continue;
-                Vector3 kick=force.normalized*(2.4f+power*9)+offset*3.2f+Vector3.up*1.45f;
-                stone.Fall(stone.mass*kick,stone.transform.position-hit.normal*.18f);
-                stone.body.angularVelocity=Vector3.Cross(kick,Vector3.up)*.67f;
-                holes++;
-            }
+            BoreWall(b,hit.point,force.normalized,power);
+            holes++;
+            float travel=.53f/Mathf.Max(.55f,Mathf.Abs(Vector3.Dot(hit.normal,force.normalized)));
+            StartCoroutine(Puncture(hit.point,hit.point+force.normalized*travel,force.normalized,power));
             Settle(b.wall);
         }
-        Burst(hit.point,"FFC54A",14);
-        Burst(hit.point,"EFC993",11);
-        Sound(impactSound,.74f);
+        Sound(impactSound,.66f);
     }
 }
 }

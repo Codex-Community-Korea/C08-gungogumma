@@ -49,7 +49,7 @@ namespace RuneSmash
         public void Load(float power, Vector3 aim)
         {
             transform.rotation=Quaternion.LookRotation(Vector3.ProjectOnPlane(aim,Vector3.up));
-            Vector3 rest = Mouth - transform.forward*.27f;
+            Vector3 rest = Mouth - aim*.27f;
             Vector3 pulled = rest - aim*(power*1.65f);
             pouch.position=pulled;
             spear.SetPositionAndRotation(pulled,Quaternion.LookRotation(aim));

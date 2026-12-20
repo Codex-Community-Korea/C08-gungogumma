@@ -40,13 +40,39 @@ public partial class Diorama:MonoBehaviour {
             StartCoroutine(PreviewFrames());
     }
     // Optional build check, no input automation or capture outside this game.
+    static int previewStep;
     System.Collections.IEnumerator PreviewFrames(){
-        for(int i=0;i<2;i++){
-            yield return new WaitForSecondsRealtime(.8f);
-            ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(Application.persistentDataPath,i==0?"Menu.png":"Game.png"));
-            yield return new WaitForSecondsRealtime(.7f);
-            playing=true;
-            yaw=28;Orbit();
+        void Capture(string name)=>ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(Application.persistentDataPath,name+".png"));
+        if(previewStep==0){
+            yield return new WaitForSecondsRealtime(3f);
+            Capture("Menu");
+            yield return new WaitForSecondsRealtime(.45f);
+            playing=true; yaw=28;Orbit();
+            yield return new WaitForSecondsRealtime(.5f);
+            Capture("Game");
+            yield return new WaitForSecondsRealtime(.45f);
+            yaw=0;Orbit();
+            Vector2 p=cam.WorldToScreenPoint(testSupport);
+            Cut(p-Vector2.right*36,p+Vector2.right*36);
+            yield return new WaitForSecondsRealtime(4);
+            Debug.Log("PLAYER first puzzle "+won);
+            previewStep=1;ResetStage(0);yield break;
+        }
+        if(previewStep==1){
+            Debug.Log("PLAYER reset "+(!won && mana==Balance.Mana && core.gameObject.activeSelf));
+            previewStep=2;ResetStage(1);yield break;
+        }
+        yield return new WaitForSecondsRealtime(.5f);
+        Vector2 pad=cam.WorldToScreenPoint(new Vector3(-5,0,-14));
+        if(Place(pad)){
+            mode=Mode.Aim;
+            sling.AdjustPitch(-4);sling.Aim(Vector3.back,.78f);
+            yield return new WaitForSecondsRealtime(.25f);
+            Capture("PlayerAim");
+            yield return new WaitForSecondsRealtime(.4f);
+            mode=Mode.Idle;sling.Fire();
+            yield return new WaitForSecondsRealtime(1.5f);
+            Debug.Log("PLAYER pierce "+(sling.breaches==1 && sling.beyond && sling.beyond.GetComponent<Block>()));
         }
         Application.Quit();
     }
@@ -92,12 +118,14 @@ public partial class Diorama:MonoBehaviour {
         }
         TickBombs();
         UpdateGoal();
+        if(previewStep==2)return;
         Pointer(Input.mousePosition,Input.GetMouseButtonDown(0),Input.GetMouseButton(0),
             Input.GetMouseButtonDown(1),Input.GetMouseButton(1),Input.GetKeyDown(KeyCode.Escape),
-            Input.GetAxisRaw("Mouse X"),Input.mouseScrollDelta.y);
+            Input.GetAxisRaw("Mouse X"),Input.mouseScrollDelta.y,
+            (Input.GetKey(KeyCode.UpArrow)?1:0)-(Input.GetKey(KeyCode.DownArrow)?1:0));
     }
     internal void Pointer(Vector2 now,bool down,bool held,bool rightDown=false,bool rightHeld=false,
-                          bool escape=false,float turn=0,float zoom=0){
+                          bool escape=false,float turn=0,float zoom=0,float tilt=0){
         if(mode==Mode.Cancelled){
             if(!held&&!rightHeld)mode=Mode.Idle;
             return;
@@ -126,6 +154,7 @@ public partial class Diorama:MonoBehaviour {
             }else if(d.magnitude>Balance.Tolerance)mode=Mode.Cut;
         }
         if(mode==Mode.Aim){
+            sling.AdjustPitch(zoom*Balance.WheelDegrees+tilt*32*Time.deltaTime);
             Vector3 pull=cam.transform.right*d.x+Vector3.ProjectOnPlane(cam.transform.forward,Vector3.up).normalized*d.y;
             sling.Aim(pull,Mathf.Max(0,d.magnitude-Balance.Tolerance)/(Screen.height*Balance.Pull));
         }

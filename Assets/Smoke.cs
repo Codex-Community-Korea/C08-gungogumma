@@ -23,6 +23,18 @@ public partial class Diorama {
             Debug.Log($"CHECK cancel {target} {entered && blocked && reset}");
             if(!entered||!blocked||!reset)EditorApplication.Exit(4);
         }
+        var before=cam.transform.position;
+        Pointer(origin,true,true);started-=Balance.Hold+.05f;
+        Vector2 pull=origin+Vector2.down*Screen.height*.18f;
+        Pointer(pull,false,true);
+        float startHeight=sling.forecast.y;
+        Pointer(pull,false,true,zoom:3);
+        float high=sling.forecast.y;
+        Pointer(pull,false,true,zoom:-6);
+        bool pitched=high>startHeight && startHeight>sling.forecast.y && cam.transform.position==before;
+        Debug.Log($"CHECK elevation {sling.forecast.y:F2} < {startHeight:F2} < {high:F2} no zoom {pitched}");
+        if(!pitched)EditorApplication.Exit(6);
+        Pointer(pull,false,true,true,true);Pointer(origin,false,false);
         Pointer(origin,false,false,true,true,false,7);
         bool orbiting=initial!=cam.transform.rotation;
         Pointer(origin,false,false,false,true,false,-7);
@@ -61,9 +73,21 @@ public class Smoke : MonoBehaviour {
         Require(d && d.cam && d.sling,"scene");
         var s=d.sling;
         var c=d.cam;
-        Vector2 anchor=c.WorldToScreenPoint(new Vector3(.26f,0,-12.8f));
+        Vector2 anchor=c.WorldToScreenPoint(new Vector3(3.35f,0,-12.44f));
         // Run all three cancel paths in one frame so physical mouse events cannot interfere.
         d.CheckCancel(anchor);
+        bool sealedWall=true;
+        float minDepth=1,maxDepth=0;
+        for(float x=-9.28f;x<9.31f;x+=.12f)for(float y=.14f;y<4.73f;y+=.12f){
+            if(!Physics.Raycast(new Vector3(x,y,-9),Vector3.forward,out var face,2,1)||
+               !Physics.Raycast(new Vector3(x,y,-7),Vector3.back,out var back,2,1)){
+                sealedWall=false;break;
+            }
+            float thickness=2-face.distance-back.distance;
+            minDepth=Mathf.Min(minDepth,thickness);
+            maxDepth=Mathf.Max(maxDepth,thickness);
+        }
+        Require(sealedWall&&minDepth>.44f&&maxDepth<.56f,$"solid stone wall depth {minDepth:F3}..{maxDepth:F3}");
         Require(d.Place(anchor),"placement");
         s.Aim(Vector3.back,.8f);
         Require(s.predicted && s.predicted.GetComponent<Block>(),"forecast wall");
@@ -76,10 +100,22 @@ public class Smoke : MonoBehaviour {
         close.transform.LookAt(s.rig.transform.position+Vector3.up*1.9f);
         close.fieldOfView=35;
         Capture(close,"SlingPreview");Destroy(close.gameObject);
+        var detail=new GameObject("Breach view").AddComponent<Camera>();
+        detail.transform.position=s.forecast+new Vector3(4,2.8f,-7);
+        detail.transform.LookAt(s.forecast);detail.fieldOfView=32;
+        Capture(detail,"StoneDetail");
         s.Fire();
-        yield return new WaitForSecondsRealtime(1.3f);
+        for(int frame=0;frame<120 && !s.actual;frame++)yield return null;
+        yield return new WaitForSecondsRealtime(.063f);
+        Capture(detail,"Pierce");
+        yield return new WaitForSecondsRealtime(1.25f);
+        Capture(detail,"Breach");Destroy(detail.gameObject);
         Require(s.actual && s.predicted==s.actual && (s.impact-s.forecast).magnitude<.015f,"trajectory");
-        Require(d.holes>0 && d.holes<12,"local damage "+d.holes);
+        Require(s.breaches==1 && s.tipPosition.z>s.impact.z+2,"pierced through "+s.breaches);
+        Require(d.holes>0 && d.holes<=2,"local damage "+d.holes);
+        Vector3 through=(s.velocity+Sling.Gravity*((s.impact.z-s.start.z)/s.velocity.z)).normalized;
+        Require(!Physics.SphereCast(s.impact-through*.5f,Sling.Radius,through,out _,1.6f,1),"open bore");
+        Require(Physics.Raycast(s.impact-through*.5f+Vector3.right*.85f,through,1.6f,1),"intact rim");
         Capture(c,"AfterImpact");
         float sw=c.pixelWidth/100f;
         Vector2 p=c.WorldToScreenPoint(new Vector3(-5.1f,2,-8.5f));
@@ -112,6 +148,18 @@ public class Smoke : MonoBehaviour {
             Debug.Log("CHECK stage clear "+(index+1)+" "+d.won);
             allCleared &= d.won;
         }
+        d.ResetStage(1);
+        yield return null; yield return null;
+        d=FindAnyObjectByType<Diorama>();s=d.sling;c=d.cam;
+        var pad=c.WorldToScreenPoint(new Vector3(-5,0,-14));
+        Require(d.Place(pad),"harbor anchor");
+        s.AdjustPitch(-4);s.Aim(Vector3.back,.78f);
+        Capture(c,"HarborAim");
+        Require(s.predicted && s.predicted.GetComponent<Block>().wall>=0,"breakwater targeted");
+        s.Fire();
+        yield return new WaitForSecondsRealtime(1.4f);
+        Require(s.actual==s.predicted && (s.forecast-s.impact).magnitude<.015f && s.beyond &&
+            s.beyond.GetComponent<Block>() && s.beyond.GetComponent<Block>().wall<0,"spear hits pier behind wall");
         d.ResetStage(0,false);
         yield return null;
         yield return null;

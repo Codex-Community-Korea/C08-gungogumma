@@ -16,8 +16,6 @@ public partial class Diorama {
             goal=new Vector3(x,8.39f,-3.56f);
             testSupport=new Vector3(x,2,2);
         }else if(level==1){
-            Tower(5,3.8f,5,"286B76");
-            Cottage(4,-3,2.6f,"DB742D");
             var baseStone=Box(new Vector3(x,.63f,1),new Vector3(3.7f,1.26f,3.7f),"AE7046");
             var pier=Box(new Vector3(x,4.03f,1),new Vector3(2.28f,5.54f,2.3f),"D59C56",baseStone);
             Windows(pier,5.42f,1.17f);

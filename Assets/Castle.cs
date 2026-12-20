@@ -20,14 +20,16 @@ public partial class Diorama {
     void Build(){
         stage=JsonUtility.FromJson<Layout>(Resources.Load<TextAsset>("Towers").text).stages[level];
         Surroundings();
-        float side=11+level;
-        for(int i=-1;i<=1;i+=2){
-            Tower(i*side,9,7+i+level,"C24123");
-            Tower(i*side,-8,5+i*.42f+level*.36f,"255583");
-            Rampart(i*side,.4f,13,level==1?5:4,true);
-        }
-        Rampart(0,10,17+level*2,4+level);
-        Rampart(0,-8,17+level*2,5);
+        if(level==0){
+            foreach(int i in new[]{-1,1}){
+                Tower(i*11,9,7+i,"C24123");
+                Tower(i*11,-8,5+i*.42f,"255583");
+                Rampart(i*11,.5f,13.85f,4,true);
+            }
+            Rampart(0,9,18.85f,4);
+            Rampart(0,-8,18.85f,5);
+        }else if(level==1)Harbor();
+        else AlpinePass();
         BuildGoal();
         Physics.SyncTransforms();
     }

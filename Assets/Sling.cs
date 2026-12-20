@@ -8,10 +8,17 @@ namespace RuneSmash
     {
         public const float Step=.018f, Radius=.09f;
         public static readonly Vector3 Gravity = Vector3.down*3.4f;
-        public const int Steps=154;
+        public const int Steps=216;
         public RuneFork rig;
         public Camera view;
         public float power;
+        public float pitch {get; private set;}=Balance.DefaultPitch;
+        public int breaches {get; private set;}
+        public Collider beyond {get; private set;}
+        public Vector3 tipPosition {get; private set;}
+        public void AdjustPitch(float change){
+            pitch=Mathf.Clamp(pitch+change,Balance.MinPitch,Balance.MaxPitch);
+        }
         public Vector3 direction, start, velocity;
         public bool busy;
         public System.Action<RaycastHit,Vector3> onImpact;
@@ -30,7 +37,7 @@ namespace RuneSmash
             guide.SetParent(transform);
             for(int i=0;i<Steps;i++){
                 var t=Art.Part(guide,"Dot",PrimitiveType.Sphere,"FFC54A");
-                t.localScale=Vector3.one*.12f;
+                t.localScale=Vector3.one*.15f;
                 dots.Add(t);
             }
             reticle=new GameObject("First contact").transform;
@@ -38,8 +45,11 @@ namespace RuneSmash
             for(int i=0;i<4;i++){
                 var t=Art.Part(reticle,"Crosshair",PrimitiveType.Cube,"4DFFED");
                 t.localRotation=Quaternion.Euler(0,0,i*90);
-                t.localPosition=t.localRotation*Vector3.right*.24f;
-                t.localScale=new Vector3(.27f,.065f,.04f);
+                t.localPosition=t.localRotation*Vector3.right*.31f;
+                t.localScale=new Vector3(.32f,.105f,.04f);
+                var rim=Art.Part(reticle,"Crosshair",PrimitiveType.Cube,"112831");
+                rim.localRotation=t.localRotation;rim.localPosition=t.localPosition+Vector3.forward*.055f;
+                rim.localScale=new Vector3(.42f,.19f,.04f);
             }
             arrow=new GameObject("Power").transform;
             arrow.SetParent(guide);
@@ -55,6 +65,7 @@ namespace RuneSmash
         public void Place(Vector3 anchor){
             rig.gameObject.SetActive(true);
             rig.transform.position=anchor;
+            pitch=Balance.DefaultPitch;
             Aim(-Vector3.ProjectOnPlane(view.transform.forward,Vector3.up).normalized,0);
         }
         Vector3 At(float t)=>start+velocity*t+Gravity*(.5f*t*t);
@@ -66,7 +77,8 @@ namespace RuneSmash
             power=Mathf.Clamp01(fraction);
             var forward=-Vector3.ProjectOnPlane(pull,Vector3.up).normalized;
             if(forward.sqrMagnitude<.1f) forward=Vector3.ProjectOnPlane(view.transform.forward,Vector3.up).normalized;
-            direction=(forward+Vector3.up*.095f).normalized;
+            float angle=pitch*Mathf.Deg2Rad;
+            direction=forward*Mathf.Cos(angle)+Vector3.up*Mathf.Sin(angle);
             rig.Load(power,direction);
             start=rig.Mouth;
             velocity=direction*Mathf.Lerp(8,29,power);
@@ -83,7 +95,10 @@ namespace RuneSmash
                 if(Sweep(i,out var hit)){
                     predicted=hit.collider;
                     forecast=hit.point;
-                    reticle.SetPositionAndRotation(hit.point+hit.normal*.07f,view.transform.rotation);
+                    Vector3 sight=(view.transform.position-hit.point).normalized;
+                    float size=Mathf.Clamp(Vector3.Distance(view.transform.position,hit.point)/46,.42f,1.7f);
+                    reticle.localScale=Vector3.one*size;
+                    reticle.SetPositionAndRotation(hit.point+sight*(size*.66f),Quaternion.LookRotation(-sight,view.transform.up));
                     break;
                 }
                 Vector3 pt=At((i+1)*Step);
@@ -98,11 +113,11 @@ namespace RuneSmash
         public void Fire(){
             if(busy||power<=.01f){if(!busy)Cancel();return;}
             guide.gameObject.SetActive(false);
-            actual=null;busy=true;
+            actual=null;beyond=null;breaches=0;busy=true;
             StartCoroutine(Release());
         }
         IEnumerator Release(){
-            Vector3 p=rig.pouch.position, rest=rig.Mouth-rig.transform.forward*.27f;
+            Vector3 p=rig.pouch.position, rest=rig.Mouth-direction*.27f;
             for(float t=0;t<1;t+=Time.deltaTime/.09f){
                 var q=Vector3.Lerp(p,rest,t*t);
                 rig.Tension(q);rig.spear.position=q;
@@ -110,16 +125,23 @@ namespace RuneSmash
             }
             rig.Tension(rest);
             // The tip follows the same sampled path that was used by the sight.
-            int next=0;
+            int next=0,wall=-1;
+            tipPosition=start;
             for(float time=0;next<Steps;time+=Time.deltaTime){
                 while(next<Steps && (next+1)*Step<=time){
-                    if(Sweep(next++,out var hit)){
-                        actual=hit.collider;
-                        impact=hit.point;
-                        onImpact?.Invoke(hit,direction*(power*48));
-                        busy=false;rig.gameObject.SetActive(false);
-                        yield break;
-                    }
+                    Vector3 a=At(next*Step);
+                    tipPosition=At((next+1)*Step);
+                    if(!Sweep(next++,out var hit))continue;
+                    var part=hit.collider.GetComponent<Block>();
+                    if(breaches==0){
+                        actual=hit.collider;impact=hit.point;
+                        if(part && !part.falling && part.wall>=0)wall=part.wall;
+                    }else beyond=hit.collider;
+                    // A glancing strike that still intersects this same wall cannot tunnel along it.
+                    if(breaches==0 || !part || part.wall!=wall)
+                        onImpact?.Invoke(hit,(tipPosition-a).normalized*power*(breaches==0?48:29));
+                    if(breaches==0 && wall>=0){breaches++;continue;}
+                    busy=false;rig.gameObject.SetActive(false);yield break;
                 }
                 var tangent=(velocity+Gravity*time).normalized;
                 rig.spear.SetPositionAndRotation(At(time)+tangent*Mathf.Max(0,RuneFork.SpearLength-.27f-time*velocity.magnitude)-tangent*RuneFork.SpearLength, Quaternion.LookRotation(tangent));

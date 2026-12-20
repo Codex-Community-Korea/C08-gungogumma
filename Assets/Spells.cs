@@ -14,6 +14,7 @@ public partial class Diorama {
     IEnumerator Release(Block upper,Block lower, Vector3 dir){
         upper.suspended=true;
         yield return new WaitForSeconds(Balance.Freeze);
+        if(lower && lower.wall>=0)Settle(lower.wall);
         if(upper){
             upper.suspended=false;
             if(!upper.falling){
@@ -59,12 +60,7 @@ public partial class Diorama {
             if(!hi||!lo){if(hi)Destroy(hi);if(lo)Destroy(lo);continue;}
             var lower=Piece(b,lo);var upper=Piece(b,hi);lower.support=b.support;
             SplitAnchor(b,lower,upper,plane);
-            if(b.wall>=0){
-                var wall=ramparts[b.wall];int index=wall.IndexOf(b);
-                lower.wall=b.wall;lower.row=b.row;lower.along=b.along;
-                if(index>=0)wall[index]=lower;
-                foreach(var other in wall)if(other && !other.falling && other.row==b.row+1 && Mathf.Abs(other.along-b.along)<.55f)other.support=upper;
-            }
+            if(b.wall>=0)SplitStone(b,lower,plane);
             foreach(var child in blocks)if(child&&child.support==b)
                 child.support=plane.GetSide(child.transform.position)?upper:lower;
             for(int i=b.transform.childCount-1;i>=0;i--){

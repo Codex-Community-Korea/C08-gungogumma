@@ -23,17 +23,7 @@ public partial class Diorama {
     // A tapered solid keeps the roof collider and subsequent slice geometry identical.
     Block Roof(float x,float bottom,float z,float width,float height,string color,Block below,bool gable=false){
         var b=Box(new Vector3(x,bottom+height/2,z),new Vector3(width,height,width),color,below);
-        var mf=b.GetComponent<MeshFilter>();
-        var mesh=mf.mesh;mesh.name="Tiled roof";
-        var verts=mesh.vertices;
-        for(int k=0;k<verts.Length;k++){
-            if(verts[k].y<=0)continue;
-            verts[k].z*=.08f;
-            verts[k].x*=gable?.91f:.08f;
-        }
-        mesh.vertices=verts;mesh.RecalculateNormals();mesh.RecalculateBounds();
-        var old=b.GetComponent<BoxCollider>();old.enabled=false;Destroy(old);
-        var col=b.gameObject.AddComponent<MeshCollider>();col.sharedMesh=mesh;col.convex=true;
+        Taper(b,gable?.91f:.08f,.08f);
         Trim(b,0,bottom+.008f,0,width+.14f,.14f,width+.14f,"6B3930");
         Trim(b,0,bottom+height,0,gable?width:.35f,.2f,.38f,"E79E41");
         if(!gable)for(int k=1;k<4;k++){
@@ -41,6 +31,19 @@ public partial class Diorama {
             Trim(b,0,bottom+height*k/4f,0,size,.085f,size,k==3?"E79E41":color);
         }
         return b;
+    }
+    void Taper(Block b,float topWidth,float topDepth,float offset=0){
+        var mf=b.GetComponent<MeshFilter>();
+        var mesh=mf.mesh;mesh.name="Tapered";
+        var verts=mesh.vertices;
+        for(int k=0;k<verts.Length;k++){
+            if(verts[k].y<=0)continue;
+            verts[k].z*=topDepth;
+            verts[k].x=verts[k].x*topWidth+offset;
+        }
+        mesh.vertices=verts;mesh.RecalculateNormals();mesh.RecalculateBounds();
+        var old=b.GetComponent<BoxCollider>();old.enabled=false;Destroy(old);
+        var col=b.gameObject.AddComponent<MeshCollider>();col.sharedMesh=mesh;col.convex=true;
     }
     void Pennant(Block owner,float height,string color){
         Trim(owner,0,height+.92f,0,.09f,2,.09f,"523327");
